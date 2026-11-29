@@ -2617,14 +2617,14 @@ export const ChineseVocabView: React.FC<ChineseVocabViewProps> = ({ isDarkMode, 
                       <div className="p-2.5 rounded-2xl bg-gradient-to-br from-amber-500 to-orange-600 text-white shadow-md shadow-amber-500/20">
                         <Bot className="w-5 h-5 text-white" />
                       </div>
-                      <div>
-                        <h3 className="text-base md:text-lg font-black tracking-tight flex items-center gap-2">
-                          AI Konfigurator & Prevodilac Kineskih Rečenica
-                          <span className="text-[10px] sm:text-xs px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-400 border border-amber-500/30 font-mono">
+                      <div className="min-w-0">
+                        <h3 className="text-base md:text-lg font-black tracking-tight flex items-center gap-2 flex-wrap">
+                          <span>AI Konfigurator & Prevodilac Kineskih Rečenica</span>
+                          <span className="text-[10px] sm:text-xs px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-400 border border-amber-500/30 font-mono shrink-0">
                             普通话 + Emodžiji
                           </span>
                         </h3>
-                        <p className="text-xs text-zinc-400">
+                        <p className="text-xs text-zinc-400 break-words">
                           Unesite reč ili rečenicu — AI prevodi na mandarinski uz pinyin sa tonovima, Vuk transkripciju, emodžije i analizu!
                         </p>
                       </div>
@@ -2723,11 +2723,11 @@ export const ChineseVocabView: React.FC<ChineseVocabViewProps> = ({ isDarkMode, 
                   </div>
 
                   {/* QUICK INSPIRATION CHIPS ROW (Fast 1-click test right under input) */}
-                  <div className="space-y-2 pt-2 border-t border-zinc-800/80">
-                    <label className="text-[11px] font-mono font-bold uppercase text-amber-400/90 flex items-center gap-1.5">
-                      <span>⚡ Brzi Primeri za Test (kliknite za trenutni prevod sa emodžijima):</span>
+                  <div className="space-y-2 pt-2 border-t border-zinc-800/80 min-w-0">
+                    <label className="text-[11px] font-mono font-bold uppercase text-amber-400/90 block leading-snug">
+                      ⚡ Brzi Primeri za Test (kliknite za trenutni prevod sa emodžijima):
                     </label>
-                    <div className="flex flex-wrap gap-1.5">
+                    <div className="flex flex-wrap gap-1.5 w-full min-w-0">
                       {[
                         { en: "wind", label: "🌬️ wind (vetar)" },
                         { en: "The wind brings wisdom", label: "💨 The wind brings wisdom" },
@@ -2747,13 +2747,13 @@ export const ChineseVocabView: React.FC<ChineseVocabViewProps> = ({ isDarkMode, 
                             handleTranslateWithAi(item.en);
                           }}
                           className={cn(
-                            "px-2.5 py-1 rounded-xl text-xs transition-all border text-left flex items-center gap-1.5",
+                            "max-w-full min-w-0 overflow-hidden px-2.5 py-1.5 rounded-xl text-xs transition-all border text-left flex items-center gap-1.5 cursor-pointer",
                             isDarkMode 
                               ? "bg-zinc-800/70 border-zinc-700/80 text-zinc-300 hover:bg-amber-950/40 hover:border-amber-500/50 hover:text-white" 
                               : "bg-white border-zinc-300 text-zinc-700 hover:bg-amber-50"
                           )}
                         >
-                          <span className="font-medium">{item.label}</span>
+                          <span className="font-medium truncate">{item.label}</span>
                         </button>
                       ))}
                     </div>

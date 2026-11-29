@@ -2708,23 +2708,23 @@ export const HebrewVocabView: React.FC<HebrewVocabViewProps> = ({ isDarkMode, is
             {/* MODE 0: AI-ASSISTED WORD & SENTENCE CONFIGURATOR WITH EMOJIS */}
             {heConfigTabMode === 'ai' && (
               <div className={cn(
-                "p-6 rounded-3xl border space-y-6",
+                "p-4 sm:p-6 rounded-3xl border space-y-5 sm:space-y-6 overflow-hidden min-w-0",
                 isDarkMode ? "bg-zinc-900/90 border-blue-500/40 shadow-xl" : "bg-gradient-to-br from-blue-50/70 to-indigo-50/70 border-blue-300 shadow-md"
               )}>
                 {/* Header banner */}
-                <div className="flex items-center justify-between flex-wrap gap-3 border-b pb-4 border-blue-500/20">
-                  <div className="flex items-center gap-2.5">
-                    <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center text-white shadow-md">
+                <div className="flex items-center justify-between flex-wrap gap-3 border-b pb-4 border-blue-500/20 min-w-0">
+                  <div className="flex items-start sm:items-center gap-2.5 min-w-0 flex-1">
+                    <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center text-white shadow-md shrink-0">
                       <Bot className="w-5 h-5" />
                     </div>
-                    <div>
-                      <h3 className="text-base font-black tracking-tight flex items-center gap-2">
+                    <div className="min-w-0 flex-1">
+                      <h3 className="text-sm sm:text-base font-black tracking-tight flex items-center flex-wrap gap-1.5 sm:gap-2 break-words">
                         <span>AI Konfigurator Reči & Prevodilac sa Emodžijima</span>
-                        <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-blue-500/20 text-blue-400 border border-blue-500/30">
+                        <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-blue-500/20 text-blue-400 border border-blue-500/30 shrink-0">
                           {aiEngine === 'claude' ? '⚡ Claude AI' : aiEngine === 'gemini' ? '✨ Gemini AI' : aiEngine === 'offline' ? '📖 Instant Rečnik' : '⚡ Auto (Claude/Gemini)'}
                         </span>
                       </h3>
-                      <p className="text-xs text-zinc-400">
+                      <p className="text-xs text-zinc-400 mt-0.5">
                         Unesite englesku ili srpsku rečenicu — AI generiše pravilan hebrejski prevod sa vokalima (Nikud), fonetikom i dodaje prigodne emodžije!
                       </p>
                     </div>
@@ -2781,28 +2781,28 @@ export const HebrewVocabView: React.FC<HebrewVocabViewProps> = ({ isDarkMode, is
                         type="button"
                         onClick={() => setAiEngine(eng.id as any)}
                         className={cn(
-                          "p-2 rounded-xl text-xs font-bold transition-all border text-left flex flex-col justify-between relative",
+                          "p-2 rounded-xl text-xs font-bold transition-all border text-left flex flex-col justify-between gap-1 relative min-w-0 overflow-hidden",
                           aiEngine === eng.id
                             ? "bg-blue-600/30 border-blue-400 text-white shadow-sm ring-1 ring-blue-500/50"
                             : isDarkMode ? "bg-zinc-900/80 border-zinc-800 text-zinc-400 hover:text-zinc-200 hover:border-zinc-700" : "bg-white border-zinc-200 text-zinc-700 hover:bg-zinc-50"
                         )}
                       >
-                        <div className="flex items-center justify-between gap-1">
-                          <span className="font-bold text-[11px] sm:text-xs text-blue-200">{eng.label}</span>
+                        <div className="flex items-center justify-between gap-1 flex-wrap min-w-0">
+                          <span className="font-bold text-[11px] sm:text-xs text-blue-200 truncate">{eng.label}</span>
                           {eng.badge && (
-                            <span className="text-[8px] font-mono uppercase px-1 py-0.2 rounded bg-blue-500/20 text-blue-300">
+                            <span className="text-[8px] font-mono uppercase px-1.5 py-0.5 rounded bg-blue-500/20 text-blue-300 shrink-0">
                               {eng.badge}
                             </span>
                           )}
                         </div>
-                        <span className="text-[9px] font-mono text-zinc-400 truncate">{eng.desc}</span>
+                        <span className="text-[9px] font-mono text-zinc-400 truncate w-full">{eng.desc}</span>
                       </button>
                     ))}
                   </div>
                 </div>
 
                 {/* PROMINENT TEXTAREA INPUT & TRANSLATE BUTTON (PLACED AT TOP) */}
-                <div className="space-y-3 p-4 rounded-3xl bg-blue-950/20 border border-blue-500/30 shadow-inner">
+                <div className="space-y-3 p-3.5 sm:p-4 rounded-3xl bg-blue-950/20 border border-blue-500/30 shadow-inner overflow-hidden min-w-0">
                   <div className="flex items-center justify-between">
                     <label className="text-xs font-mono font-bold uppercase text-blue-300 flex items-center gap-1.5">
                       <Sparkles className="w-4 h-4 text-cyan-300" />
@@ -2894,11 +2894,11 @@ export const HebrewVocabView: React.FC<HebrewVocabViewProps> = ({ isDarkMode, is
                     </div>
 
                     {/* Quick Preset Chips */}
-                    <div className="space-y-1.5 pt-1 border-t border-blue-500/20">
-                      <label className="text-[10px] font-mono font-bold uppercase text-zinc-400 flex items-center gap-1">
-                        <span>⚡ Brzi Primeri (kliknite za trenutni prevod sa emodžijima):</span>
+                    <div className="space-y-2 pt-2 border-t border-blue-500/20 min-w-0">
+                      <label className="text-[10px] font-mono font-bold uppercase text-zinc-400 block leading-snug">
+                        ⚡ Brzi Primeri (kliknite za trenutni prevod sa emodžijima):
                       </label>
-                      <div className="flex flex-wrap gap-1.5">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 w-full min-w-0">
                         {[
                           { en: "No one is more hated than the one that tells the truth", emojis: "⚖️💡" },
                           ...AI_PRESET_SENTENCES
@@ -2911,12 +2911,12 @@ export const HebrewVocabView: React.FC<HebrewVocabViewProps> = ({ isDarkMode, is
                               handleTranslateWithAi(preset.en);
                             }}
                             className={cn(
-                              "px-2.5 py-1 rounded-xl text-xs transition-all border text-left flex items-center gap-1.5",
-                              isDarkMode ? "bg-zinc-900 border-zinc-800 text-zinc-300 hover:bg-blue-950/40 hover:border-blue-500/50 hover:text-white" : "bg-white border-zinc-300 text-zinc-700 hover:bg-blue-50"
+                              "w-full min-w-0 max-w-full overflow-hidden px-3 py-2 rounded-xl text-xs transition-all border text-left flex items-center gap-2 cursor-pointer",
+                              isDarkMode ? "bg-zinc-900 border-zinc-800 text-zinc-200 hover:bg-blue-950/40 hover:border-blue-500/50 hover:text-white" : "bg-white border-zinc-300 text-zinc-700 hover:bg-blue-50"
                             )}
                           >
-                            <span>{preset.emojis}</span>
-                            <span className="font-medium truncate max-w-xs">{preset.en}</span>
+                            <span className="shrink-0 whitespace-nowrap text-sm leading-none">{preset.emojis}</span>
+                            <span className="font-medium truncate flex-1 min-w-0">{preset.en}</span>
                           </button>
                         ))}
                       </div>

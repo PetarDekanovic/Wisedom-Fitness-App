@@ -36,6 +36,7 @@ import {
 import { cn } from '../lib/utils';
 import type { HebrewVocabItem } from '../data/hebrewVocabData';
 import { getHebrewQuoteForItem, HEBREW_FREQUENT_70_IDS, HEBREW_FREQUENT_150_IDS } from '../data/hebrewVocabData';
+import { WordPairConnectGame, type PairConnectWord } from './WordPairConnectGame';
 
 export interface HebrewFlashcardsGameProps {
   vocabList: HebrewVocabItem[];
@@ -159,8 +160,11 @@ export const HebrewFlashcardsGame: React.FC<HebrewFlashcardsGameProps> = ({
   const [speedScore, setSpeedScore] = useState(0);
   const [speedComplete, setSpeedComplete] = useState(false);
   const [speedShowHint, setSpeedShowHint] = useState(false);
-  const [speedQuestionCount, setSpeedQuestionCount] = useState<number>(30);
+  const [speedQuestionCount, setSpeedQuestionCount] = useState<number>(15);
   const [speedBatchNum, setSpeedBatchNum] = useState<number>(0);
+  const [speedRepeatCount, setSpeedRepeatCount] = useState<number>(1);
+  const [currentSpeedBatch, setCurrentSpeedBatch] = useState<HebrewVocabItem[]>([]);
+  const [isPairConnectMode, setIsPairConnectMode] = useState<boolean>(false);
   const usedSpeedIdsRef = useRef<Set<string>>(new Set());
   const [copiedCardId, setCopiedCardId] = useState<string | null>(null);
 
@@ -852,13 +856,16 @@ ${item.root ? `• Koren (Shoresh): ${item.root}\n` : ''}${quote?.quote ? `• M
       };
     });
 
+    setCurrentSpeedBatch(selectedBatch);
     setSpeedQuestions(questionsList);
     setSpeedBatchNum(prev => prev + 1);
+    setSpeedRepeatCount(1);
     setSpeedQuestionIdx(0);
     setSelectedAnswer(null);
     setSpeedScore(0);
     setSpeedComplete(false);
     setSpeedShowHint(false);
+    setIsPairConnectMode(false);
 
     if (questionsList.length > 0 && autoSpeak) {
       setTimeout(() => {
@@ -866,6 +873,61 @@ ${item.root ? `• Koren (Shoresh): ${item.root}\n` : ''}${quote?.quote ? `• M
       }, 350);
     }
   }, [vocabList, selectedCategory, filterMode, speedQuestionCount, autoSpeak, clearAllTimers]);
+
+  // Repeat the exact same set of words (Repetitio est mater studiorum)
+  const repeatSameSpeedBatch = useCallback(() => {
+    clearAllTimers();
+    if (currentSpeedBatch.length === 0) {
+      initSpeedChallenge();
+      return;
+    }
+    const distractorPool = filteredPool.length >= 4 ? filteredPool : vocabList;
+    const reshuffledBatch = fisherYatesShuffle(currentSpeedBatch);
+
+    const questionsList = reshuffledBatch.map(v => {
+      const distractors = fisherYatesShuffle(
+        distractorPool.filter(other => other.id !== v.id && other.translation !== v.translation)
+      )
+        .slice(0, 3)
+        .map(other => other.translation);
+      return {
+        vocab: v,
+        options: fisherYatesShuffle([v.translation, ...distractors]),
+        correctAnswer: v.translation
+      };
+    });
+
+    setSpeedQuestions(questionsList);
+    setSpeedRepeatCount(prev => prev + 1);
+    setSpeedQuestionIdx(0);
+    setSelectedAnswer(null);
+    setSpeedScore(0);
+    setSpeedComplete(false);
+    setSpeedShowHint(false);
+    setIsPairConnectMode(false);
+
+    if (questionsList.length > 0 && autoSpeak) {
+      setTimeout(() => {
+        speakHebrewRef.current(questionsList[0].vocab.char, `speed-repeat-set-${questionsList[0].vocab.id}`);
+      }, 350);
+    }
+  }, [currentSpeedBatch, filteredPool, vocabList, autoSpeak, clearAllTimers, initSpeedChallenge]);
+
+  const pairConnectWords: PairConnectWord[] = useMemo(() => {
+    const sourceBatch = currentSpeedBatch.length > 0
+      ? currentSpeedBatch
+      : speedQuestions.map(q => q.vocab);
+    return sourceBatch.map(v => ({
+      id: v.id,
+      targetText: v.char,
+      phonetic: v.transliteration,
+      vuk: v.vuk,
+      serbian: v.translation,
+      english: v.english || v.translation,
+      emoji: v.emoji,
+      isRtl: true
+    }));
+  }, [currentSpeedBatch, speedQuestions]);
 
   useEffect(() => {
     if (gameMode === 'speed') {
@@ -1892,25 +1954,28 @@ ${item.root ? `• Koren (Shoresh): ${item.root}\n` : ''}${quote?.quote ? `• M
       )}
 
       {/* ========================================================= */}
-      {/* MODE 3: SPEED CHALLENGE (IZAZOV ZNANJA - KVIZ) */}
+      {/* MODE 3: SPEED CHALLENGE (IZAZOV ZNANJA + SPOJI PAROVE) */}
       {/* ========================================================= */}
       {gameMode === 'speed' && (
-        <div className="max-w-2xl mx-auto space-y-6">
-          {/* Quick Category & Batch Length Switcher inside Izazov Znanja */}
+        <div className={cn("mx-auto space-y-6", isPairConnectMode ? "max-w-4xl" : "max-w-2xl")}>
+          {/* Quick Category, Batch Length & Pair-Connect Switcher inside Izazov Znanja */}
           <div className="space-y-2.5">
             <div className="flex items-center justify-between gap-2 flex-wrap">
               <span className="text-xs font-mono font-bold text-zinc-400">
                 Fond reči za Izazov Znanja (<span className="text-amber-400">{filteredPool.length}</span> dostupno):
               </span>
-              <div className="flex items-center gap-1.5">
-                <span className="text-[10px] font-mono font-bold text-zinc-500">Broj pitanja:</span>
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <span className="text-[10px] font-mono font-bold text-zinc-500">Broj kartica:</span>
                 {[15, 30, 50, 100].map(cnt => (
                   <button
                     key={cnt}
                     type="button"
-                    onClick={() => setSpeedQuestionCount(cnt)}
+                    onClick={() => {
+                      setIsPairConnectMode(false);
+                      setSpeedQuestionCount(cnt);
+                    }}
                     className={cn(
-                      "px-2.5 py-1 rounded-lg text-[11px] font-mono font-black transition-all border",
+                      "px-2.5 py-1 rounded-lg text-[11px] font-mono font-black transition-all border cursor-pointer",
                       speedQuestionCount === cnt
                         ? "bg-amber-600 text-white border-amber-500 shadow-sm"
                         : isDarkMode ? "bg-zinc-900 border-zinc-800 text-zinc-400 hover:text-white" : "bg-zinc-100 border-zinc-200 text-zinc-700"
@@ -1919,6 +1984,21 @@ ${item.root ? `• Koren (Shoresh): ${item.root}\n` : ''}${quote?.quote ? `• M
                     {cnt}
                   </button>
                 ))}
+                {pairConnectWords.length >= 2 && (
+                  <button
+                    type="button"
+                    onClick={() => setIsPairConnectMode(prev => !prev)}
+                    className={cn(
+                      "ml-1 px-3 py-1 rounded-xl text-[11px] font-black border transition-all flex items-center gap-1 shadow-sm active:scale-95 cursor-pointer",
+                      isPairConnectMode
+                        ? "bg-blue-600 border-blue-400 text-white"
+                        : "bg-gradient-to-r from-orange-500 to-pink-600 hover:from-orange-400 hover:to-pink-500 border-orange-300/60 text-white"
+                    )}
+                    title="Igraj igru spajanja parova sa ovim istim setom reči"
+                  >
+                    <span>{isPairConnectMode ? '⚡ Nazad na Kviz' : `🧩 Spoji Parove (${pairConnectWords.length})`}</span>
+                  </button>
+                )}
               </div>
             </div>
             <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-1">
@@ -1926,7 +2006,10 @@ ${item.root ? `• Koren (Shoresh): ${item.root}\n` : ''}${quote?.quote ? `• M
                 <button
                   key={`speed-cat-${cat.id}`}
                   type="button"
-                  onClick={() => setSelectedCategory(cat.id)}
+                  onClick={() => {
+                    setIsPairConnectMode(false);
+                    setSelectedCategory(cat.id);
+                  }}
                   className={cn(
                     "px-3 py-1.5 rounded-xl text-xs font-bold transition-all shrink-0 whitespace-nowrap shadow-sm border",
                     selectedCategory === cat.id
@@ -1944,6 +2027,19 @@ ${item.root ? `• Koren (Shoresh): ${item.root}\n` : ''}${quote?.quote ? `• M
             </div>
           </div>
 
+          {isPairConnectMode && pairConnectWords.length > 0 ? (
+            <WordPairConnectGame
+              words={pairConnectWords}
+              language="hebrew"
+              isDarkMode={isDarkMode}
+              isGirlyMode={isGirlyMode}
+              onSpeak={speakHebrew}
+              onBackToQuiz={() => setIsPairConnectMode(false)}
+              onRepeatQuizSameSet={repeatSameSpeedBatch}
+              onNewBatchQuiz={initSpeedChallenge}
+            />
+          ) : (
+            <>
           {!speedComplete && speedQuestions.length > 0 && (
             <div className={cn(
               "p-6 sm:p-8 rounded-3xl border shadow-2xl space-y-6 text-center",
@@ -1954,13 +2050,28 @@ ${item.root ? `• Koren (Shoresh): ${item.root}\n` : ''}${quote?.quote ? `• M
                 <div className="flex items-center gap-2 flex-wrap">
                   <span>Pitanje <strong className="text-amber-400">{speedQuestionIdx + 1}</strong> / {speedQuestions.length}</span>
                   <span className="px-2 py-0.5 rounded-full bg-blue-500/15 text-blue-400 border border-blue-500/30 text-[10px] font-bold">
-                    {speedQuestions.length} Pokušaja · Serija #{speedBatchNum || 1}
+                    Serija #{speedBatchNum || 1}
+                    {speedRepeatCount > 1 ? ` · Ponavljanje #${speedRepeatCount}` : ''}
                   </span>
                   <span className={cn("px-2 py-0.5 rounded-full border text-[10px] font-bold", getCatStyle(speedQuestions[speedQuestionIdx].vocab.category, isDarkMode).badge)}>
                     {speedQuestions[speedQuestionIdx].vocab.categoryLabel}
                   </span>
                 </div>
-                <div className="flex items-center gap-2 flex-wrap">
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <button
+                    type="button"
+                    onClick={repeatSameSpeedBatch}
+                    className={cn(
+                      "px-2.5 py-1 rounded-xl text-[11px] font-bold border transition-all flex items-center gap-1 shadow-sm active:scale-95 cursor-pointer",
+                      isDarkMode
+                        ? "bg-emerald-950/60 border-emerald-500/40 text-emerald-300 hover:bg-emerald-500/20"
+                        : "bg-emerald-50 border-emerald-300 text-emerald-800 hover:bg-emerald-100"
+                    )}
+                    title="Repetitio est mater studiorum — Ponovi isti set reči od početka"
+                  >
+                    <RotateCw className="w-3.5 h-3.5" />
+                    <span>Ponovi Set</span>
+                  </button>
                   <button
                     type="button"
                     onClick={initSpeedChallenge}
@@ -1973,7 +2084,7 @@ ${item.root ? `• Koren (Shoresh): ${item.root}\n` : ''}${quote?.quote ? `• M
                     title={`Izvuci novu nasumičnu seriju od ${speedQuestionCount} reči`}
                   >
                     <Shuffle className="w-3.5 h-3.5" />
-                    <span>Promešaj</span>
+                    <span>Nova Serija</span>
                   </button>
                   <span className="font-bold text-amber-400">Bodovi: {speedScore}</span>
                   <button
@@ -2234,17 +2345,41 @@ ${item.root ? `• Koren (Shoresh): ${item.root}\n` : ''}${quote?.quote ? `• M
               <h3 className="text-3xl font-black text-white">Izazov završen!</h3>
               <p className="text-sm text-zinc-400">
                 Osvojili ste <strong className="text-amber-400">{speedScore}</strong> bodova od maksimalnih {speedQuestions.length * 10}!
+                <span className="block text-xs italic text-emerald-400/90 mt-1">
+                  „Repetitio est mater studiorum“ — ponovi isti set ili poveži parove!
+                </span>
               </p>
 
-              <div className="flex items-center justify-center gap-4 pt-2">
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-2.5 pt-2 flex-wrap">
                 <button
-                  onClick={initSpeedChallenge}
-                  className="px-6 py-3 rounded-2xl font-black text-sm bg-amber-600 hover:bg-amber-500 text-white shadow-xl transition-all active:scale-95 flex items-center gap-2 cursor-pointer"
+                  type="button"
+                  onClick={repeatSameSpeedBatch}
+                  className="px-5 py-3 rounded-2xl font-black text-xs sm:text-sm bg-emerald-600 hover:bg-emerald-500 text-white shadow-xl transition-all active:scale-95 flex items-center justify-center gap-2 cursor-pointer"
                 >
-                  <Shuffle className="w-4 h-4" /> Nova Serija ({Math.min(speedQuestionCount, filteredPool.length)} Reči)
+                  <RotateCw className="w-4 h-4 shrink-0" />
+                  <span>Ponovi Isti Set ({speedQuestions.length} Reči)</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setIsPairConnectMode(true)}
+                  className="px-5 py-3 rounded-2xl font-black text-xs sm:text-sm bg-gradient-to-r from-orange-500 to-pink-600 hover:from-orange-400 hover:to-pink-500 text-white shadow-xl transition-all active:scale-95 flex items-center justify-center gap-2 cursor-pointer"
+                >
+                  <span>🧩 Spoji Parove ({speedQuestions.length} Reči)</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={initSpeedChallenge}
+                  className="px-5 py-3 rounded-2xl font-black text-xs sm:text-sm bg-amber-600 hover:bg-amber-500 text-white shadow-xl transition-all active:scale-95 flex items-center justify-center gap-2 cursor-pointer"
+                >
+                  <Shuffle className="w-4 h-4 shrink-0" />
+                  <span>Nova Serija ({Math.min(speedQuestionCount, filteredPool.length)} Reči)</span>
                 </button>
               </div>
             </motion.div>
+          )}
+            </>
           )}
         </div>
       )}
