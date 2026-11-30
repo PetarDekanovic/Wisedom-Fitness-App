@@ -8769,7 +8769,17 @@ Keep your response structured, insightful, clear, and grounded in psychological 
               className="space-y-6"
             >
               <h2 className="text-2xl font-bold">Training the Mind</h2>
-              <QuizView isDarkMode={isDarkMode} isGirlyMode={isGirlyMode} user={user} />
+              <QuizView
+                isDarkMode={isDarkMode}
+                isGirlyMode={isGirlyMode}
+                user={user}
+                articles={articles}
+                onOpenArticle={(articleId) => {
+                  setActiveView('workouts');
+                  setHistorySubView('articles');
+                  setHighlightedArticleId(articleId);
+                }}
+              />
             </motion.div>
           )}
 

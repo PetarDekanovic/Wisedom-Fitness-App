@@ -17,12 +17,13 @@ import {
   BookMarked
 } from 'lucide-react';
 import { cn } from '../lib/utils';
-import { QuizQuestion } from '../types';
+import { QuizQuestion, Article } from '../types';
 import { INITIAL_QUESTIONS } from '../data/initialQuestions';
 import { db } from '../firebase';
 import { collection, getDocs, query, limit } from 'firebase/firestore';
 import { ChineseVocabView } from './ChineseVocabView';
 import { HebrewVocabView } from './HebrewVocabView';
+import { PsychologyInsightsQuiz } from './PsychologyInsightsQuiz';
 
 import { User } from 'firebase/auth';
 
@@ -30,11 +31,21 @@ interface QuizViewProps {
   isDarkMode: boolean;
   isGirlyMode: boolean;
   user: User | null;
+  articles?: Article[];
   onCorrectAnswer?: () => void;
+  onOpenArticle?: (articleId: string) => void;
 }
 
-export const QuizView: React.FC<QuizViewProps> = ({ isDarkMode, isGirlyMode, user, onCorrectAnswer }) => {
+export const QuizView: React.FC<QuizViewProps> = ({
+  isDarkMode,
+  isGirlyMode,
+  user,
+  articles,
+  onCorrectAnswer,
+  onOpenArticle
+}) => {
   const [activeMode, setActiveMode] = useState<'chinese' | 'hebrew' | 'trivia'>('chinese');
+  const [filozofijaSubMode, setFilozofijaSubMode] = useState<'psychology' | 'classic'>('psychology');
   const [questions, setQuestions] = useState<QuizQuestion[]>([]);
   const [currentQuestionIndex, setCurrentQuestionIndex] = useState(-1);
   const [timeLeft, setTimeLeft] = useState(30);
@@ -45,7 +56,7 @@ export const QuizView: React.FC<QuizViewProps> = ({ isDarkMode, isGirlyMode, use
   const [showWisdom, setShowWisdom] = useState(false);
   const [dataSource, setDataSource] = useState<'database' | 'local'>('local');
 
-  // Load all questions (from DB or Local)
+  // Load classic philosophy questions (from DB or Local)
   const initializeQuestions = useCallback(async () => {
     setIsLoading(true);
     let loadedQuestions: QuizQuestion[] = [];
@@ -79,7 +90,7 @@ export const QuizView: React.FC<QuizViewProps> = ({ isDarkMode, isGirlyMode, use
     setQuestions(shuffled);
     setCurrentQuestionIndex(0);
     setIsLoading(false);
-  }, []);
+  }, [user]);
 
   useEffect(() => {
     initializeQuestions();
@@ -92,16 +103,7 @@ export const QuizView: React.FC<QuizViewProps> = ({ isDarkMode, isGirlyMode, use
     return null;
   }, [questions, currentQuestionIndex]);
 
-  useEffect(() => {
-    if (timeLeft > 0 && !isAnswered && currentQuestion) {
-      const timer = setTimeout(() => setTimeLeft(prev => prev - 1), 1000);
-      return () => clearTimeout(timer);
-    } else if (timeLeft === 0 && !isAnswered && currentQuestion) {
-      handleAnswer(-1); // Timeout
-    }
-  }, [timeLeft, isAnswered, currentQuestion]);
-
-  const handleAnswer = (index: number) => {
+  const handleAnswer = useCallback((index: number) => {
     if (isAnswered) return;
     
     setSelectedAnswer(index);
@@ -115,7 +117,17 @@ export const QuizView: React.FC<QuizViewProps> = ({ isDarkMode, isGirlyMode, use
     }
     
     setTimeout(() => setShowWisdom(true), 500);
-  };
+  }, [isAnswered, currentQuestion, onCorrectAnswer]);
+
+  useEffect(() => {
+    if (activeMode !== 'trivia' || filozofijaSubMode !== 'classic') return;
+    if (timeLeft > 0 && !isAnswered && currentQuestion) {
+      const timer = setTimeout(() => setTimeLeft(prev => prev - 1), 1000);
+      return () => clearTimeout(timer);
+    } else if (timeLeft === 0 && !isAnswered && currentQuestion) {
+      handleAnswer(-1); // Timeout
+    }
+  }, [activeMode, filozofijaSubMode, timeLeft, isAnswered, currentQuestion, handleAnswer]);
 
   const nextQuestion = () => {
     if (currentQuestionIndex < questions.length - 1) {
@@ -219,155 +231,209 @@ export const QuizView: React.FC<QuizViewProps> = ({ isDarkMode, isGirlyMode, use
           </motion.div>
         ) : (
           <motion.div
-            key="wisdom-trivia"
+            key="filozofija-psychology-hub"
             initial={{ opacity: 0, y: 15 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -15 }}
             transition={{ duration: 0.2 }}
-            className="space-y-6 max-w-2xl mx-auto"
+            className="space-y-6"
           >
-            {isLoading ? (
-              <div className="flex flex-col items-center justify-center min-h-[350px] gap-4">
-                <Brain className={cn("w-12 h-12 animate-pulse", isGirlyMode ? "text-pink-500" : "text-emerald-500")} />
-                <p className={isGirlyMode ? "text-pink-600/60" : isDarkMode ? "text-zinc-400" : "text-zinc-500"}>Architecting your next trial...</p>
+            {/* Sub-mode switcher: Psychology Insights Student Exam (Default) vs Classic Wisdom Archive */}
+            <div className="flex justify-center">
+              <div
+                className={cn(
+                  "inline-flex p-1 rounded-xl border gap-1",
+                  isDarkMode ? "bg-zinc-900/60 border-zinc-800" : "bg-zinc-100 border-zinc-200"
+                )}
+              >
+                <button
+                  type="button"
+                  onClick={() => setFilozofijaSubMode('psychology')}
+                  className={cn(
+                    "px-4 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap",
+                    filozofijaSubMode === 'psychology'
+                      ? isGirlyMode
+                        ? "bg-pink-600 text-white"
+                        : isDarkMode
+                          ? "bg-zinc-800 text-white"
+                          : "bg-white text-zinc-900 shadow-sm"
+                      : isDarkMode
+                        ? "text-zinc-400 hover:text-zinc-200"
+                        : "text-zinc-600 hover:text-zinc-900"
+                  )}
+                >
+                  Psychology Insights Exam
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setFilozofijaSubMode('classic')}
+                  className={cn(
+                    "px-4 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap",
+                    filozofijaSubMode === 'classic'
+                      ? isGirlyMode
+                        ? "bg-pink-600 text-white"
+                        : isDarkMode
+                          ? "bg-zinc-800 text-white"
+                          : "bg-white text-zinc-900 shadow-sm"
+                      : isDarkMode
+                        ? "text-zinc-400 hover:text-zinc-200"
+                        : "text-zinc-600 hover:text-zinc-900"
+                  )}
+                >
+                  Classic Philosophy Archive
+                </button>
               </div>
-            ) : !currentQuestion ? (
-              <div className="flex flex-col items-center justify-center min-h-[350px] gap-4">
-                <Ghost className="w-12 h-12 text-zinc-500" />
-                <p className={isGirlyMode ? "text-pink-600/60" : isDarkMode ? "text-zinc-400" : "text-zinc-500"}>No wisdom found in the scrolls.</p>
-                <button onClick={initializeQuestions} className={cn(
-                  "px-6 py-2 rounded-xl text-white font-bold",
-                  isGirlyMode ? "bg-pink-500" : "bg-emerald-500"
-                )}>Retry</button>
-              </div>
+            </div>
+
+            {filozofijaSubMode === 'psychology' ? (
+              <PsychologyInsightsQuiz
+                isDarkMode={isDarkMode}
+                isGirlyMode={isGirlyMode}
+                articles={articles}
+                onCorrectAnswer={onCorrectAnswer}
+                onOpenArticle={onOpenArticle}
+              />
             ) : (
-              <div className="space-y-6">
-                {/* Header Info */}
-                <div className="flex items-center justify-between">
-                  <div className="flex flex-col gap-1">
-                    <div className="flex items-center gap-4">
-                      <div className={cn(
-                        "px-4 py-1.5 rounded-full text-[10px] font-black uppercase tracking-widest",
-                        categoryColors[currentQuestion.category as keyof typeof categoryColors] || 'text-zinc-500 bg-zinc-500/10'
-                      )}>
-                        {currentQuestion.category} Wisdom
-                      </div>
-                      <div className="flex items-center gap-2 text-orange-500">
-                        <Flame className="w-4 h-4 fill-current" />
-                        <span className="text-sm font-black italic">{streak}</span>
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-1 opacity-40">
-                      {dataSource === 'database' ? <Database className="w-3 h-3" /> : <RefreshCw className="w-3 h-3" />}
-                      <span className="text-[8px] font-bold uppercase tracking-tighter">
-                        {dataSource === 'database' ? 'Cloud Stream' : 'Archive Mode (Quota Fulfilled)'}
-                      </span>
-                    </div>
+              <div className="space-y-6 max-w-2xl mx-auto">
+                {isLoading ? (
+                  <div className="flex flex-col items-center justify-center min-h-[350px] gap-4">
+                    <Brain className={cn("w-12 h-12 animate-pulse", isGirlyMode ? "text-pink-500" : "text-emerald-500")} />
+                    <p className={isGirlyMode ? "text-pink-600/60" : isDarkMode ? "text-zinc-400" : "text-zinc-500"}>Architecting your next trial...</p>
                   </div>
-                  
-                  <div className={cn(
-                    "flex items-center gap-2 font-mono text-xl tabular-nums transition-colors",
-                    timeLeft < 10 ? "text-rose-500 animate-pulse" : 
-                    isGirlyMode ? "text-pink-400" : 
-                    isDarkMode ? "text-zinc-400" : "text-zinc-500"
-                  )}>
-                    <Clock className="w-5 h-5" />
-                    {timeLeft}s
+                ) : !currentQuestion ? (
+                  <div className="flex flex-col items-center justify-center min-h-[350px] gap-4">
+                    <Ghost className="w-12 h-12 text-zinc-500" />
+                    <p className={isGirlyMode ? "text-pink-600/60" : isDarkMode ? "text-zinc-400" : "text-zinc-500"}>No wisdom found in the scrolls.</p>
+                    <button onClick={initializeQuestions} className={cn(
+                      "px-6 py-2 rounded-xl text-white font-bold",
+                      isGirlyMode ? "bg-pink-500" : "bg-emerald-500"
+                    )}>Retry</button>
                   </div>
-                </div>
-
-                {/* Question Card */}
-                <div className={cn(
-                  "p-8 rounded-[40px] border relative overflow-hidden",
-                  isGirlyMode ? "bg-white/60 border-pink-100 shadow-xl shadow-pink-500/5" :
-                  isDarkMode ? "bg-zinc-900/50 border-zinc-800" : "bg-white border-zinc-200 shadow-xl shadow-zinc-200/50"
-                )}>
-                  <div className={cn(
-                    "absolute top-0 left-0 w-1 h-full opacity-20",
-                    isGirlyMode ? "bg-pink-500" : "bg-emerald-500"
-                  )} />
-                  
-                  <h2 className={cn(
-                    "text-2xl font-bold leading-tight mb-8",
-                    isGirlyMode ? "text-pink-950" : isDarkMode ? "text-zinc-100" : "text-zinc-900"
-                  )}>
-                    {currentQuestion.question}
-                  </h2>
-
-                  <div className="grid gap-3">
-                    {currentQuestion.options.map((option, idx) => {
-                      const isCorrect = idx === currentQuestion.correctAnswer;
-                      const isSelected = idx === selectedAnswer;
+                ) : (
+                  <div className="space-y-6">
+                    {/* Header Info */}
+                    <div className="flex items-center justify-between">
+                      <div className="flex flex-col gap-1">
+                        <div className="flex items-center gap-4">
+                          <div className={cn(
+                            "px-4 py-1.5 rounded-full text-[10px] font-black uppercase tracking-widest",
+                            categoryColors[currentQuestion.category as keyof typeof categoryColors] || 'text-zinc-500 bg-zinc-500/10'
+                          )}>
+                            {currentQuestion.category} Wisdom
+                          </div>
+                          <div className="flex items-center gap-2 text-orange-500">
+                            <Flame className="w-4 h-4 fill-current" />
+                            <span className="text-sm font-black italic">{streak}</span>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-1 opacity-40">
+                          {dataSource === 'database' ? <Database className="w-3 h-3" /> : <RefreshCw className="w-3 h-3" />}
+                          <span className="text-[8px] font-bold uppercase tracking-tighter">
+                            {dataSource === 'database' ? 'Cloud Stream' : 'Archive Mode'}
+                          </span>
+                        </div>
+                      </div>
                       
-                      let buttonStyle = isGirlyMode
-                        ? "bg-white border-pink-50 text-pink-900 hover:bg-pink-50/50 shadow-sm" :
-                        isDarkMode 
-                        ? "bg-zinc-800/50 border-zinc-700/50 text-zinc-300 hover:bg-zinc-800" 
-                        : "bg-zinc-50 border-zinc-200 text-zinc-700 hover:bg-zinc-100";
+                      <div className={cn(
+                        "flex items-center gap-2 font-mono text-xl tabular-nums transition-colors",
+                        timeLeft < 10 ? "text-rose-500 animate-pulse" : 
+                        isGirlyMode ? "text-pink-400" : 
+                        isDarkMode ? "text-zinc-400" : "text-zinc-500"
+                      )}>
+                        <Clock className="w-5 h-5" />
+                        {timeLeft}s
+                      </div>
+                    </div>
 
-                      if (isAnswered) {
-                        if (isCorrect) buttonStyle = isGirlyMode ? "bg-pink-500/10 border-pink-500 text-pink-600" : "bg-emerald-500/20 border-emerald-500 text-emerald-500";
-                        else if (isSelected) buttonStyle = "bg-rose-500/20 border-rose-500 text-rose-500";
-                        else buttonStyle = "opacity-40 grayscale pointer-events-none";
-                      }
+                    {/* Question Card */}
+                    <div className={cn(
+                      "p-8 rounded-[40px] border relative overflow-hidden",
+                      isGirlyMode ? "bg-white/60 border-pink-100 shadow-xl shadow-pink-500/5" :
+                      isDarkMode ? "bg-zinc-900/50 border-zinc-800" : "bg-white border-zinc-200 shadow-xl shadow-zinc-200/50"
+                    )}>
+                      <h2 className={cn(
+                        "text-2xl font-bold leading-tight mb-8",
+                        isGirlyMode ? "text-pink-950" : isDarkMode ? "text-zinc-100" : "text-zinc-900"
+                      )}>
+                        {currentQuestion.question}
+                      </h2>
 
-                      return (
-                        <button
-                          key={idx}
-                          onClick={() => handleAnswer(idx)}
-                          disabled={isAnswered}
+                      <div className="grid gap-3">
+                        {currentQuestion.options.map((option, idx) => {
+                          const isCorrect = idx === currentQuestion.correctAnswer;
+                          const isSelected = idx === selectedAnswer;
+                          
+                          let buttonStyle = isGirlyMode
+                            ? "bg-white border-pink-50 text-pink-900 hover:bg-pink-50/50 shadow-sm" :
+                            isDarkMode 
+                            ? "bg-zinc-800/50 border-zinc-700/50 text-zinc-300 hover:bg-zinc-800" 
+                            : "bg-zinc-50 border-zinc-200 text-zinc-700 hover:bg-zinc-100";
+
+                          if (isAnswered) {
+                            if (isCorrect) buttonStyle = isGirlyMode ? "bg-pink-500/10 border-pink-500 text-pink-600" : "bg-emerald-500/20 border-emerald-500 text-emerald-500";
+                            else if (isSelected) buttonStyle = "bg-rose-500/20 border-rose-500 text-rose-500";
+                            else buttonStyle = "opacity-40 grayscale pointer-events-none";
+                          }
+
+                          return (
+                            <button
+                              key={idx}
+                              onClick={() => handleAnswer(idx)}
+                              disabled={isAnswered}
+                              className={cn(
+                                "w-full p-5 rounded-2xl border text-left font-medium transition-all duration-300 flex items-center justify-between group",
+                                buttonStyle
+                              )}
+                            >
+                              <span>{option}</span>
+                              {isAnswered && isCorrect && <CheckCircle2 className="w-5 h-5" />}
+                              {isAnswered && isSelected && !isCorrect && <XCircle className="w-5 h-5" />}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    {/* Wisdom Reveal */}
+                    <AnimatePresence>
+                      {showWisdom && (
+                        <motion.div
+                          initial={{ opacity: 0, height: 0 }}
+                          animate={{ opacity: 1, height: 'auto' }}
                           className={cn(
-                            "w-full p-5 rounded-2xl border text-left font-medium transition-all duration-300 flex items-center justify-between group",
-                            buttonStyle
+                            "p-6 rounded-3xl border space-y-3",
+                            isGirlyMode ? "bg-pink-500/5 border-pink-500/20" :
+                            isDarkMode ? "bg-emerald-500/5 border-emerald-500/20" : "bg-emerald-50 border-emerald-100"
                           )}
                         >
-                          <span>{option}</span>
-                          {isAnswered && isCorrect && <CheckCircle2 className="w-5 h-5" />}
-                          {isAnswered && isSelected && !isCorrect && <XCircle className="w-5 h-5" />}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {/* Wisdom Reveal */}
-                <AnimatePresence>
-                  {showWisdom && (
-                    <motion.div
-                      initial={{ opacity: 0, height: 0 }}
-                      animate={{ opacity: 1, height: 'auto' }}
-                      className={cn(
-                        "p-6 rounded-3xl border space-y-3",
-                        isGirlyMode ? "bg-pink-500/5 border-pink-500/20" :
-                        isDarkMode ? "bg-emerald-500/5 border-emerald-500/20" : "bg-emerald-50 border-emerald-100"
+                          <div className={cn(
+                            "flex items-center gap-2",
+                            isGirlyMode ? "text-pink-600" : "text-emerald-600 dark:text-emerald-400"
+                          )}>
+                            <Sparkles className="w-4 h-4" />
+                            <span className="text-[10px] font-black uppercase tracking-widest">The Lesson</span>
+                          </div>
+                          <p className={cn(
+                            "text-sm leading-relaxed italic",
+                            isGirlyMode ? "text-pink-900/80" : isDarkMode ? "text-zinc-400" : "text-zinc-600"
+                          )}>
+                            "{currentQuestion.wisdom}"
+                          </p>
+                          
+                          <button
+                            onClick={nextQuestion}
+                            className={cn(
+                              "mt-4 w-full py-4 rounded-2xl text-white font-black uppercase tracking-tighter flex items-center justify-center gap-2 transition-colors",
+                              isGirlyMode ? "bg-pink-500 hover:bg-pink-600" : "bg-emerald-500 hover:bg-emerald-600"
+                            )}
+                          >
+                            Next Trial <ArrowRight className="w-4 h-4" />
+                          </button>
+                        </motion.div>
                       )}
-                    >
-                      <div className={cn(
-                        "flex items-center gap-2",
-                        isGirlyMode ? "text-pink-600" : "text-emerald-600 dark:text-emerald-400"
-                      )}>
-                        <Sparkles className="w-4 h-4" />
-                        <span className="text-[10px] font-black uppercase tracking-widest">The Lesson</span>
-                      </div>
-                      <p className={cn(
-                        "text-sm leading-relaxed italic",
-                        isGirlyMode ? "text-pink-900/80" : isDarkMode ? "text-zinc-400" : "text-zinc-600"
-                      )}>
-                        "{currentQuestion.wisdom}"
-                      </p>
-                      
-                      <button
-                        onClick={nextQuestion}
-                        className={cn(
-                          "mt-4 w-full py-4 rounded-2xl text-white font-black uppercase tracking-tighter flex items-center justify-center gap-2 transition-colors",
-                          isGirlyMode ? "bg-pink-500 hover:bg-pink-600" : "bg-emerald-500 hover:bg-emerald-600"
-                        )}
-                      >
-                        Next Trial <ArrowRight className="w-4 h-4" />
-                      </button>
-                    </motion.div>
-                  )}
-                </AnimatePresence>
+                    </AnimatePresence>
+                  </div>
+                )}
               </div>
             )}
           </motion.div>

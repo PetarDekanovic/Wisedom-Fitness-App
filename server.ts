@@ -5,7 +5,7 @@ import path from "path";
 import axios from "axios";
 import dotenv from "dotenv";
 import * as cheerio from "cheerio";
-import { GoogleGenAI } from "@google/genai";
+import { GoogleGenAI, Type, ThinkingLevel } from "@google/genai";
 import Anthropic from "@anthropic-ai/sdk";
 import { initializeApp, getApp } from "firebase-admin/app";
 import { getStorage } from "firebase-admin/storage";
@@ -839,6 +839,242 @@ app.get("/api/ai/diagnostics", async (req, res) => {
     } catch (error: any) {
       console.error("Gemini Psychologist Error:", error);
       res.status(500).json({ error: `The Clinical Chamber reached an error: ${error.message || "Unknown Failure"}` });
+    }
+  });
+
+  // --- PSYCHOLOGY STUDENTS EXAM GENERATOR (GROUNDED STRICTLY IN LOG ARTICLES -> PSYCHOLOGY INSIGHTS) ---
+  app.post("/api/ai/psychology-quiz", async (req, res) => {
+    try {
+      const { sources, questionCount = 10, difficulty = "undergraduate", focusMode = "mixed", seedSalt } = req.body || {};
+
+      if (!Array.isArray(sources) || sources.length === 0) {
+        return res.status(400).json({ error: "No Psychology Insights excerpts provided from Log articles." });
+      }
+
+      const clampedCount = Math.max(3, Math.min(15, Number(questionCount) || 10));
+
+      // Sanitize & select a rich, balanced subset of sources so prompts remain fast and varied
+      const cleanSources = sources
+        .filter((s: any) => s && typeof s.extractedText === "string" && s.extractedText.trim().length >= 80)
+        .map((s: any) => ({
+          articleId: String(s.articleId || ""),
+          articleTitle: String(s.articleTitle || "Psychology Insights Study").slice(0, 140),
+          sectionHeading: String(s.sectionHeading || "Psychology Insights").slice(0, 140),
+          extractedText: String(s.extractedText || "").trim()
+        }));
+
+      if (cleanSources.length === 0) {
+        return res.status(400).json({ error: "Selected articles do not contain enough Psychology Insights text." });
+      }
+
+      // Shuffle order when multiple sources are passed so repeated exams draw varied coverage
+      const shuffledSources = [...cleanSources].sort(() => Math.random() - 0.5);
+      const MAX_TOTAL_CHARS = 18500;
+      const perSourceBudget = cleanSources.length === 1
+        ? MAX_TOTAL_CHARS
+        : Math.max(1400, Math.floor(MAX_TOTAL_CHARS / Math.min(shuffledSources.length, 8)));
+
+      const selectedSources: typeof cleanSources = [];
+      let totalChars = 0;
+      for (const src of shuffledSources) {
+        if (selectedSources.length >= 8 || totalChars >= MAX_TOTAL_CHARS) break;
+        const snippet = src.extractedText.slice(0, Math.min(perSourceBudget, MAX_TOTAL_CHARS - totalChars));
+        selectedSources.push({ ...src, extractedText: snippet });
+        totalChars += snippet.length;
+      }
+
+      const sourceCorpus = selectedSources
+        .map((s, idx) =>
+          `=== SOURCE ${idx + 1} ===\nARTICLE_ID: ${s.articleId}\nARTICLE_TITLE: ${s.articleTitle}\nSECTION_HEADING: ${s.sectionHeading}\nPSYCHOLOGY_INSIGHTS_TEXT:\n${s.extractedText}`
+        )
+        .join("\n\n");
+
+      const difficultyGuide =
+        difficulty === "foundational"
+          ? "Introductory Psychology (Psych 101): focus on crisp definitions, identifying theorists, and foundational mechanisms clearly stated in the text."
+          : difficulty === "clinical"
+          ? "Graduate & Clinical Psychology Seminar: emphasize differential clinical vignettes, nuanced distinctions between rival theorists (e.g., Spielrein vs. Freud, empathy vs. compassion, salutogenesis vs. pathogenesis), and applied therapeutic reasoning."
+          : "Undergraduate Psychology Exam: blend conceptual mastery, empirical study findings, theorist attribution, and realistic applied student/clinical scenarios.";
+
+      const focusGuide =
+        focusMode === "case-vignette"
+          ? "Write at least 75% of questions as concise 2-3 sentence clinical or real-life vignettes asking the student to diagnose the psychological mechanism or principle from the text."
+          : focusMode === "research-methods"
+          ? "Prioritize empirical studies, named researchers, experimental designs, measurable outcomes, and theoretical distinctions cited in the text."
+          : focusMode === "conceptual"
+          ? "Prioritize exact psychological terminology, theoretical frameworks, and conceptual contrasts explained in the text."
+          : "Balance across Recall, Comprehension, Clinical Application vignettes, and Critical Distinction questions.";
+
+      const systemInstruction = `You are a Senior Psychology Examination Committee writing a rigorous multiple-choice exam for psychology students.
+STRICT GROUNDING RULES:
+1. Every single question, correct answer, distractor contrast, and rationale MUST be grounded strictly and exclusively in the provided PSYCHOLOGY_INSIGHTS_TEXT excerpts.
+2. NEVER ask about non-psychology trivia, politics, or outside facts not supported by the excerpts.
+3. Each question must have exactly 4 plausible, parallel-length options (no "All of the above", no obviously absurd distractors).
+4. Vary which sources are tested across the ${clampedCount} questions so students get broad coverage of the selected Psychology Insights passages.
+5. Keep each rationale concise (2-3 academic sentences) explaining why the correct answer is right and how it differs from the key distractor.
+6. Provide a short verbatim or near-verbatim sourceExcerpt (1-2 sentences, max 240 chars) from the matching PSYCHOLOGY_INSIGHTS_TEXT so the student can verify the primary source.`;
+
+      const userPrompt = `Generate exactly ${clampedCount} multiple-choice psychology exam questions for psychology students from the Psychology Insights passages below.
+
+Difficulty Level: ${difficultyGuide}
+Question Focus: ${focusGuide}
+Session Seed: ${seedSalt || Date.now()}
+
+Return valid JSON matching the schema. Every item must reference one of the exact ARTICLE_ID and ARTICLE_TITLE values from the sources below.
+
+${sourceCorpus}`;
+
+      let parsedQuestions: any[] = [];
+      let usedModel = "";
+
+      const ai = getGenAIClient();
+      if (ai) {
+        try {
+          const response = await ai.models.generateContent({
+            model: "gemini-4-hydrogen",
+            contents: userPrompt,
+            config: {
+              systemInstruction,
+              thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+              responseMimeType: "application/json",
+              responseSchema: {
+                type: Type.OBJECT,
+                properties: {
+                  questions: {
+                    type: Type.ARRAY,
+                    items: {
+                      type: Type.OBJECT,
+                      properties: {
+                        question: { type: Type.STRING },
+                        options: {
+                          type: Type.ARRAY,
+                          items: { type: Type.STRING }
+                        },
+                        correctAnswer: { type: Type.INTEGER },
+                        rationale: { type: Type.STRING },
+                        conceptTag: { type: Type.STRING },
+                        theorist: { type: Type.STRING },
+                        cognitiveLevel: { type: Type.STRING },
+                        sourceArticleId: { type: Type.STRING },
+                        sourceArticleTitle: { type: Type.STRING },
+                        sourceSectionHeading: { type: Type.STRING },
+                        sourceExcerpt: { type: Type.STRING }
+                      },
+                      required: [
+                        "question",
+                        "options",
+                        "correctAnswer",
+                        "rationale",
+                        "conceptTag",
+                        "theorist",
+                        "cognitiveLevel",
+                        "sourceArticleId",
+                        "sourceArticleTitle",
+                        "sourceExcerpt"
+                      ]
+                    }
+                  }
+                },
+                required: ["questions"]
+              }
+            }
+          });
+
+          const rawText = (response.text ?? "").trim();
+          if (rawText) {
+            const parsed = JSON.parse(rawText);
+            if (Array.isArray(parsed?.questions) && parsed.questions.length > 0) {
+              parsedQuestions = parsed.questions;
+              usedModel = "gemini-4-hydrogen";
+            }
+          }
+        } catch (geminiErr: any) {
+          console.warn("[Psychology Quiz] gemini-4-hydrogen failed, checking fallback:", geminiErr?.message || geminiErr);
+        }
+      }
+
+      // Secondary fallback to Claude if configured and Gemini was unavailable
+      if (parsedQuestions.length === 0) {
+        const anthropic = getAnthropic();
+        if (anthropic) {
+          for (const modelName of CLAUDE_MODELS.slice(0, 2)) {
+            try {
+              const msg = await anthropic.messages.create({
+                model: modelName,
+                max_tokens: 4096,
+                system: systemInstruction + `\nReturn ONLY raw JSON of shape {"questions":[{question,options,correctAnswer,rationale,conceptTag,theorist,cognitiveLevel,sourceArticleId,sourceArticleTitle,sourceSectionHeading,sourceExcerpt}]}. No markdown code fences.`,
+                messages: [{ role: "user", content: userPrompt }]
+              });
+              const block = msg.content[0];
+              if (block.type === "text") {
+                const cleanedJson = block.text.replace(/^```json\s*/i, "").replace(/```\s*$/i, "").trim();
+                const parsed = JSON.parse(cleanedJson);
+                if (Array.isArray(parsed?.questions) && parsed.questions.length > 0) {
+                  parsedQuestions = parsed.questions;
+                  usedModel = modelName;
+                  break;
+                }
+              }
+            } catch (claudeErr: any) {
+              console.warn(`[Psychology Quiz] Claude ${modelName} failed:`, claudeErr?.message || claudeErr);
+            }
+          }
+        }
+      }
+
+      if (parsedQuestions.length === 0) {
+        return res.status(503).json({
+          error: "Could not reach the AI exam generator right now. Please check API configuration or retry."
+        });
+      }
+
+      const sourceMap = new Map(selectedSources.map(s => [s.articleId, s]));
+      const allowedLevels = new Set(["Recall", "Comprehension", "Clinical Application", "Critical Distinction"]);
+
+      const normalized = parsedQuestions
+        .filter((q: any) => q && typeof q.question === "string" && Array.isArray(q.options) && q.options.length === 4)
+        .slice(0, clampedCount)
+        .map((q: any, idx: number) => {
+          const origCorrect = Math.max(0, Math.min(3, Number(q.correctAnswer) || 0));
+          // Shuffle options server-side to prevent positional bias
+          const indexed = q.options.map((opt: string, oIdx: number) => ({
+            text: String(opt).trim(),
+            isCorrect: oIdx === origCorrect
+          }));
+          for (let k = indexed.length - 1; k > 0; k--) {
+            const r = Math.floor(Math.random() * (k + 1));
+            [indexed[k], indexed[r]] = [indexed[r], indexed[k]];
+          }
+          const matchedSource = sourceMap.get(String(q.sourceArticleId || "")) || selectedSources[idx % selectedSources.length];
+          const rawLevel = String(q.cognitiveLevel || "Comprehension").trim();
+
+          return {
+            id: `psych-exam-${Date.now()}-${idx}-${Math.random().toString(36).slice(2, 6)}`,
+            question: String(q.question).trim(),
+            options: indexed.map((o: any) => o.text),
+            correctAnswer: indexed.findIndex((o: any) => o.isCorrect),
+            rationale: String(q.rationale || "").trim(),
+            conceptTag: String(q.conceptTag || "Psychological Principle").trim(),
+            theorist: String(q.theorist || "Psychological Literature").trim(),
+            cognitiveLevel: allowedLevels.has(rawLevel) ? rawLevel : "Comprehension",
+            sourceArticleId: matchedSource.articleId,
+            sourceArticleTitle: matchedSource.articleTitle,
+            sourceSectionHeading: String(q.sourceSectionHeading || matchedSource.sectionHeading).trim(),
+            sourceExcerpt: String(q.sourceExcerpt || "").trim().slice(0, 320),
+            generatedBy: "ai"
+          };
+        });
+
+      return res.json({
+        questions: normalized,
+        model: usedModel,
+        sourcesUsed: selectedSources.length
+      });
+    } catch (error: any) {
+      console.error("[Psychology Quiz Endpoint Error]", error);
+      return res.status(500).json({
+        error: error?.message || "Failed to generate psychology exam questions."
+      });
     }
   });
 
