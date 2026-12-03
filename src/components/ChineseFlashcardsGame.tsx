@@ -36,7 +36,8 @@ import {
   Upload,
   Loader2,
   Film,
-  BookMarked
+  BookMarked,
+  Swords
 } from 'lucide-react';
 import { cn } from '../lib/utils';
 import type { VocabItem } from '../data/chineseVocabData';
@@ -58,6 +59,15 @@ import {
   CartoonVictoryIllustration 
 } from './ChineseCartoonAssets';
 import { WordPairConnectGame, type PairConnectWord } from './WordPairConnectGame';
+import { HeroProgressBar } from './HeroProgressBar';
+import { PvpPairDuelArena } from './PvpPairDuelArena';
+import {
+  type HeroClassId,
+  getStoredHeroClass,
+  saveStoredHeroClass,
+  getStoredBattleTag,
+  saveStoredBattleTag
+} from '../lib/rpgHeroSystem';
 
 export interface ChineseFlashcardsGameProps {
   vocabList: VocabItem[];
@@ -71,6 +81,7 @@ export interface ChineseFlashcardsGameProps {
   onSaveWordToDict?: (item: VocabItem) => void;
   existingChars?: Set<string>;
   dictionaryCount?: number;
+  playerName?: string;
 }
 
 export type PacingMode = 'manual' | 'relaxed' | 'normal';
@@ -129,10 +140,24 @@ export const ChineseFlashcardsGame: React.FC<ChineseFlashcardsGameProps> = ({
   onSwitchToQuiz,
   onSaveWordToDict,
   existingChars,
-  dictionaryCount
+  dictionaryCount,
+  playerName
 }) => {
   // Game Mode: 'cards' (3D flip deck), 'match' (Memory match pairs), 'speed' (Quick multiple choice)
   const [gameMode, setGameMode] = useState<GameMode>('cards');
+  const [heroClassId, setHeroClassId] = useState<HeroClassId>(() => getStoredHeroClass());
+  const [battleTag, setBattleTag] = useState<string>(() => getStoredBattleTag(playerName));
+  const [isPvpArenaMode, setIsPvpArenaMode] = useState<boolean>(false);
+
+  const handleSelectHeroClass = useCallback((id: HeroClassId) => {
+    setHeroClassId(id);
+    saveStoredHeroClass(id);
+  }, []);
+
+  const handleChangeBattleTag = useCallback((tag: string) => {
+    setBattleTag(tag);
+    saveStoredBattleTag(tag);
+  }, []);
   const [selectedCategory, setSelectedCategory] = useState<string>('basic_70');
   const [filterMode, setFilterMode] = useState<'all' | 'unmastered' | 'mastered'>('all');
   const [autoSpeak, setAutoSpeak] = useState(true);
@@ -1149,6 +1174,27 @@ ${item.radical ? `• Radikal: ${item.radical}\n` : ''}${quote?.quote ? `• Mud
       isRtl: false
     }));
   }, [currentSpeedBatch, speedQuestions]);
+
+  const markWordLearned = useCallback((wordId: string) => {
+    if (!masteredIds.includes(wordId)) {
+      toggleMastered(wordId);
+    }
+  }, [masteredIds, toggleMastered]);
+
+  const buildFresh15PvpWords = useCallback((): PairConnectWord[] => {
+    const pool = getActivePool();
+    const picked = fisherYatesShuffle(pool.length >= 4 ? pool : vocabListRef.current).slice(0, 15);
+    return picked.map(v => ({
+      id: v.id,
+      targetText: v.char,
+      phonetic: v.pinyin,
+      vuk: v.vuk,
+      serbian: v.translation,
+      english: v.english || v.translation,
+      emoji: v.emoji,
+      isRtl: false
+    }));
+  }, [getActivePool]);
 
   // Refresh speed quiz / match board automatically when user switches category, filter, or loads Movies & Books dataset
   useEffect(() => {
@@ -2560,8 +2606,26 @@ ${item.radical ? `• Radikal: ${item.radical}\n` : ''}${quote?.quote ? `• Mud
       {/* MODE 3: SPEED CHALLENGE (IZAZOV ZNANJA + SPOJI PAROVE) */}
       {/* ========================================================= */}
       {gameMode === 'speed' && (
-        <div className={cn("mx-auto space-y-5", isPairConnectMode ? "max-w-4xl" : "max-w-2xl")}>
-          {/* Batch Size Selector (15 / 30 / 50 / 100) + Quick Pair-Connect Launch */}
+        <div className={cn("mx-auto space-y-5", (isPairConnectMode || isPvpArenaMode) ? "max-w-4xl" : "max-w-2xl")}>
+          {/* Diablo-Inspired Hero Class Selector & Learned-Words Level Progress Bar */}
+          <HeroProgressBar
+            language="chinese"
+            learnedCount={masteredIds.length}
+            totalVocabCount={dictionaryCount ?? vocabList.length}
+            heroClassId={heroClassId}
+            onSelectHeroClass={handleSelectHeroClass}
+            battleTag={battleTag}
+            onChangeBattleTag={handleChangeBattleTag}
+            onOpenPvpArena={!isPvpArenaMode ? () => {
+              setIsPairConnectMode(false);
+              setIsPvpArenaMode(true);
+            } : undefined}
+            isDarkMode={isDarkMode}
+            isGirlyMode={isGirlyMode}
+          />
+
+          {/* Batch Size Selector (15 / 30 / 50 / 100) + Pair-Connect & PvP Launch */}
+          {!isPvpArenaMode && (
           <div className={cn(
             "p-3.5 rounded-2xl border flex items-center justify-between gap-2.5 flex-wrap",
             isDarkMode ? "bg-zinc-950/80 border-zinc-800" : "bg-white border-zinc-200"
@@ -2594,24 +2658,53 @@ ${item.radical ? `• Radikal: ${item.radical}\n` : ''}${quote?.quote ? `• Mud
             </div>
 
             {pairConnectWords.length >= 2 && (
-              <button
-                type="button"
-                onClick={() => setIsPairConnectMode(prev => !prev)}
-                className={cn(
-                  "px-3 py-1.5 rounded-xl text-xs font-black border transition-all flex items-center gap-1.5 shadow-sm active:scale-95 cursor-pointer",
-                  isPairConnectMode
-                    ? "bg-blue-600 border-blue-400 text-white"
-                    : "bg-gradient-to-r from-orange-500 to-pink-600 hover:from-orange-400 hover:to-pink-500 border-orange-300/60 text-white shadow-orange-500/20"
-                )}
-                title="Igraj igru spajanja parova sa ovim istim setom reči"
-              >
-                <span>{isPairConnectMode ? '⚡ Nazad na Kviz' : `🧩 Spoji Parove (${pairConnectWords.length})`}</span>
-              </button>
+              <div className="flex items-center gap-2 flex-wrap">
+                <button
+                  type="button"
+                  onClick={() => setIsPairConnectMode(prev => !prev)}
+                  className={cn(
+                    "px-3 py-1.5 rounded-xl text-xs font-black border transition-all flex items-center gap-1.5 shadow-sm active:scale-95 cursor-pointer",
+                    isPairConnectMode
+                      ? "bg-blue-600 border-blue-400 text-white"
+                      : "bg-gradient-to-r from-orange-500 to-pink-600 hover:from-orange-400 hover:to-pink-500 border-orange-300/60 text-white shadow-orange-500/20"
+                  )}
+                  title="Igraj igru spajanja parova sa ovim istim setom reči"
+                >
+                  <span>{isPairConnectMode ? '⚡ Nazad na Kviz' : `🧩 Spoji Parove (${pairConnectWords.length})`}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsPairConnectMode(false);
+                    setIsPvpArenaMode(true);
+                  }}
+                  className="px-3 py-1.5 rounded-xl text-xs font-black border border-amber-400/50 bg-gradient-to-r from-amber-600 to-red-600 hover:brightness-110 text-white transition-all flex items-center gap-1.5 shadow-sm active:scale-95 cursor-pointer"
+                  title="Takmiči se uživo protiv drugog igrača na istih 15 reči"
+                >
+                  <Swords className="w-3.5 h-3.5" />
+                  <span>PvP 1v1 (15)</span>
+                </button>
+              </div>
             )}
           </div>
+          )}
 
-          {/* PAIR-CONNECT GAME USING EXACT SAME IZAZOV ZNANJA WORD SET */}
-          {isPairConnectMode && pairConnectWords.length > 0 ? (
+          {/* REAL-TIME 15-WORD PVP MATCH-PAIRS ARENA */}
+          {isPvpArenaMode ? (
+            <PvpPairDuelArena
+              language="chinese"
+              initialWords={pairConnectWords.length >= 4 ? pairConnectWords.slice(0, 15) : buildFresh15PvpWords()}
+              onRequestFreshWords={buildFresh15PvpWords}
+              onWordLearned={markWordLearned}
+              onSpeakWord={(w) => speakChinese(w.targetText, `pvp-${w.id}`)}
+              onExit={() => setIsPvpArenaMode(false)}
+              heroClassId={heroClassId}
+              battleTag={battleTag}
+              learnedCount={masteredIds.length}
+              isDarkMode={isDarkMode}
+            />
+          ) : isPairConnectMode && pairConnectWords.length > 0 ? (
             <WordPairConnectGame
               words={pairConnectWords}
               language="chinese"
@@ -2621,6 +2714,7 @@ ${item.radical ? `• Radikal: ${item.radical}\n` : ''}${quote?.quote ? `• Mud
               onBackToQuiz={() => setIsPairConnectMode(false)}
               onRepeatQuizSameSet={repeatSameSpeedBatch}
               onNewBatchQuiz={initSpeedChallenge}
+              onWordMatched={markWordLearned}
             />
           ) : (
             <>
@@ -2922,6 +3016,18 @@ ${item.radical ? `• Radikal: ${item.radical}\n` : ''}${quote?.quote ? `• Mud
                   className="px-5 py-3 rounded-2xl font-black text-xs sm:text-sm bg-gradient-to-r from-orange-500 to-pink-600 hover:from-orange-400 hover:to-pink-500 text-white shadow-xl transition-all active:scale-95 flex items-center justify-center gap-2 text-center cursor-pointer"
                 >
                   <span>🧩 Spoji Parove ({speedQuestions.length} Reči)</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsPairConnectMode(false);
+                    setIsPvpArenaMode(true);
+                  }}
+                  className="px-5 py-3 rounded-2xl font-black text-xs sm:text-sm bg-gradient-to-r from-amber-600 to-red-600 hover:brightness-110 text-white shadow-xl transition-all active:scale-95 flex items-center justify-center gap-2 text-center cursor-pointer"
+                >
+                  <Swords className="w-4 h-4 shrink-0" />
+                  <span>PvP Duel (15 Reči)</span>
                 </button>
 
                 <button

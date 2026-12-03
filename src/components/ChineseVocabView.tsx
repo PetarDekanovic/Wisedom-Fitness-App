@@ -4449,6 +4449,7 @@ export const ChineseVocabView: React.FC<ChineseVocabViewProps> = ({ isDarkMode, 
               onSaveWordToDict={handleWordAddedFromDict}
               existingChars={existingCharactersSet}
               dictionaryCount={fullVocabList.length}
+              playerName={user?.displayName || user?.email?.split('@')[0] || undefined}
             />
           </motion.div>
         )}

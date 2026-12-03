@@ -1,4 +1,5 @@
 import express from "express";
+import http from "http";
 import fs from "fs";
 import cors from "cors";
 import path from "path";
@@ -23,6 +24,7 @@ import {
   stripHebrewNikud
 } from "./src/lib/hebrewDictionaryService";
 import { Resvg } from "@resvg/resvg-js";
+import { attachPvpWebSocketServer } from "./src/lib/pvpWebSocketServer";
 
 dotenv.config();
 
@@ -4005,7 +4007,10 @@ Respond with JSON only, no markdown formatting, no code blocks.`;
     res.status(404).json({ error: `Not found: ${req.method} ${req.url}` });
   });
 
-  app.listen(PORT, "0.0.0.0", () => {
+  const httpServer = http.createServer(app);
+  attachPvpWebSocketServer(httpServer);
+
+  httpServer.listen(PORT, "0.0.0.0", () => {
     console.log(`[WiseFit] Active on port ${PORT}`);
     if (clientFirestoreDb) {
       syncLocalQuotesToFirestore(clientFirestoreDb).catch((err: any) => {

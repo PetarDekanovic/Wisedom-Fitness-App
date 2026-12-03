@@ -4222,6 +4222,7 @@ export const HebrewVocabView: React.FC<HebrewVocabViewProps> = ({ isDarkMode, is
               isGirlyMode={isGirlyMode}
               initialMode={flashcardsInitialMode}
               onSwitchToQuiz={() => { setActiveTab('quiz'); generateQuizRound(); }}
+              playerName={user?.displayName || user?.email?.split('@')[0] || undefined}
             />
           </motion.div>
         )}

@@ -36,6 +36,7 @@ export interface WordPairConnectGameProps {
   onBackToQuiz: () => void;
   onRepeatQuizSameSet: () => void;
   onNewBatchQuiz: () => void;
+  onWordMatched?: (wordId: string) => void;
 }
 
 function fisherYatesShuffle<T>(items: T[]): T[] {
@@ -55,7 +56,8 @@ export const WordPairConnectGame: React.FC<WordPairConnectGameProps> = ({
   onSpeak,
   onBackToQuiz,
   onRepeatQuizSameSet,
-  onNewBatchQuiz
+  onNewBatchQuiz,
+  onWordMatched
 }) => {
   const [leftItems, setLeftItems] = useState<PairConnectWord[]>([]);
   const [rightItems, setRightItems] = useState<PairConnectWord[]>([]);
@@ -140,6 +142,9 @@ export const WordPairConnectGame: React.FC<WordPairConnectGameProps> = ({
     if (isMatch) {
       setJustMatchedId(leftId);
       onSpeak(leftWord.targetText, `pair-ok-${leftWord.id}`);
+      if (onWordMatched) {
+        onWordMatched(leftId);
+      }
       setStreak(prev => {
         const next = prev + 1;
         setBestStreak(b => Math.max(b, next));
@@ -172,7 +177,7 @@ export const WordPairConnectGame: React.FC<WordPairConnectGameProps> = ({
         wrongTimerRef.current = null;
       }, 520);
     }
-  }, [leftItems, rightItems, meaningLang, onSpeak]);
+  }, [leftItems, rightItems, meaningLang, onSpeak, onWordMatched]);
 
   const handleSelectLeft = (word: PairConnectWord) => {
     if (matchedIds.has(word.id) || justMatchedId) return;
