@@ -847,27 +847,31 @@ export const ChineseVocabView: React.FC<ChineseVocabViewProps> = ({ isDarkMode, 
   };
 
   const getItemPinyin = (item: VocabItem) => {
-    return customPronunciations[item.id]?.pinyin || item.pinyin;
+    const ov = customPronunciations[item.id] || customPronunciations[item.char];
+    return ov?.pinyin || item.pinyin;
   };
 
   const getItemVuk = (item: VocabItem) => {
-    return customPronunciations[item.id]?.vuk || item.vuk;
+    const ov = customPronunciations[item.id] || customPronunciations[item.char];
+    return ov?.vuk || item.vuk;
   };
 
   const getItemTranslation = (item: VocabItem) => {
-    return customPronunciations[item.id]?.translation || item.translation;
+    const ov = customPronunciations[item.id] || customPronunciations[item.char];
+    return ov?.translation || item.translation;
   };
 
   const getItemEnglish = (item: VocabItem) => {
-    return customPronunciations[item.id]?.english || item.english;
+    const ov = customPronunciations[item.id] || customPronunciations[item.char];
+    return ov?.english || item.english;
   };
 
   const openEditModal = (item: VocabItem, e?: React.MouseEvent) => {
     if (e) e.stopPropagation();
     const qInfo = getItemQuote(item);
     setEditingItem(item);
-    setEditQuoteText(qInfo.quote);
-    setEditQuoteTranslation(qInfo.translation);
+    setEditQuoteText(qInfo.quote || '');
+    setEditQuoteTranslation(qInfo.serbian || qInfo.translation || '');
     setEditPinyin(getItemPinyin(item));
     setEditVuk(getItemVuk(item));
     setEditTranslation(getItemTranslation(item));
@@ -877,25 +881,60 @@ export const ChineseVocabView: React.FC<ChineseVocabViewProps> = ({ isDarkMode, 
   const handleSaveEdit = () => {
     if (!editingItem) return;
 
+    const quoteEntry = {
+      quote: editQuoteText,
+      translation: editQuoteTranslation,
+      serbian: editQuoteTranslation,
+    };
     const newQuotes = {
       ...customQuotes,
-      [editingItem.id]: { quote: editQuoteText, translation: editQuoteTranslation },
-      [editingItem.char]: { quote: editQuoteText, translation: editQuoteTranslation },
+      [editingItem.id]: quoteEntry,
+      [editingItem.char]: quoteEntry,
     };
     setCustomQuotes(newQuotes);
-    localStorage.setItem('wisefit_chinese_custom_quotes', JSON.stringify(newQuotes));
+    try {
+      localStorage.setItem('wisefit_chinese_custom_quotes', JSON.stringify(newQuotes));
+    } catch {}
 
+    const pronEntry = {
+      pinyin: editPinyin,
+      vuk: editVuk,
+      translation: editTranslation,
+      english: editEnglish,
+    };
     const newPronunciations = {
       ...customPronunciations,
-      [editingItem.id]: {
-        pinyin: editPinyin,
-        vuk: editVuk,
-        translation: editTranslation,
-        english: editEnglish,
-      }
+      [editingItem.id]: pronEntry,
+      [editingItem.char]: pronEntry,
     };
     setCustomPronunciations(newPronunciations);
-    localStorage.setItem('wisefit_chinese_custom_pronunciations', JSON.stringify(newPronunciations));
+    try {
+      localStorage.setItem('wisefit_chinese_custom_pronunciations', JSON.stringify(newPronunciations));
+    } catch {}
+
+    setSavedCustomWords(prev => {
+      let changed = false;
+      const updated = prev.map(w => {
+        if (w.id === editingItem.id || w.char === editingItem.char) {
+          changed = true;
+          return {
+            ...w,
+            pinyin: editPinyin || w.pinyin,
+            vuk: editVuk || w.vuk,
+            translation: editTranslation || w.translation,
+            english: editEnglish || w.english,
+          };
+        }
+        return w;
+      });
+      if (changed) {
+        try {
+          localStorage.setItem('wisefit_chinese_custom_words', JSON.stringify(updated));
+        } catch {}
+        return updated;
+      }
+      return prev;
+    });
 
     setEditingItem(null);
   };
@@ -906,12 +945,17 @@ export const ChineseVocabView: React.FC<ChineseVocabViewProps> = ({ isDarkMode, 
     delete newQuotes[editingItem.id];
     delete newQuotes[editingItem.char];
     setCustomQuotes(newQuotes);
-    localStorage.setItem('wisefit_chinese_custom_quotes', JSON.stringify(newQuotes));
+    try {
+      localStorage.setItem('wisefit_chinese_custom_quotes', JSON.stringify(newQuotes));
+    } catch {}
 
     const newPronunciations = { ...customPronunciations };
     delete newPronunciations[editingItem.id];
+    delete newPronunciations[editingItem.char];
     setCustomPronunciations(newPronunciations);
-    localStorage.setItem('wisefit_chinese_custom_pronunciations', JSON.stringify(newPronunciations));
+    try {
+      localStorage.setItem('wisefit_chinese_custom_pronunciations', JSON.stringify(newPronunciations));
+    } catch {}
 
     setEditingItem(null);
   };
@@ -945,8 +989,18 @@ export const ChineseVocabView: React.FC<ChineseVocabViewProps> = ({ isDarkMode, 
   });
 
   const fullVocabList = useMemo(() => {
-    return [...savedCustomWords, ...VOCAB_DATA];
-  }, [savedCustomWords]);
+    return [...savedCustomWords, ...VOCAB_DATA].map(item => {
+      const ov = customPronunciations[item.id] || customPronunciations[item.char];
+      if (!ov) return item;
+      return {
+        ...item,
+        pinyin: ov.pinyin || item.pinyin,
+        vuk: ov.vuk || item.vuk,
+        translation: ov.translation || item.translation,
+        english: ov.english || item.english,
+      };
+    });
+  }, [savedCustomWords, customPronunciations]);
 
   // CC-CEDICT 125,000+ Dictionary Explorer & 3rd Party API State
   const [isDictExplorerOpen, setIsDictExplorerOpen] = useState(false);
@@ -1567,17 +1621,39 @@ export const ChineseVocabView: React.FC<ChineseVocabViewProps> = ({ isDarkMode, 
     const vukText = getItemVuk(item);
     const translationText = getItemTranslation(item);
     const englishText = getItemEnglish(item);
+    const quoteMeaning = quoteInfo?.serbian || quoteInfo?.translation || '';
 
-    const quoteSection = quoteInfo 
-      ? `\n\n📜 Izreka / Mudrost:\n${quoteInfo.quote}\n"${quoteInfo.translation}"` 
+    const quoteSection = quoteInfo && quoteInfo.quote
+      ? `\n\n📜 Izreka / Mudrost:\n${quoteInfo.quote}${quoteMeaning ? `\n"${quoteMeaning}"` : ''}` 
       : '';
     const textToCopy = `${item.emoji} ${item.char} [Pinyin: ${pinyinText}] (Vuk: "${vukText}")\n🇭🇷 Značenje: ${translationText}\n🇬🇧 English: ${englishText}${item.radical ? `\n🏮 Radikal: ${item.radical}` : ''}${quoteSection}\n\n✨ WiseFit Sanctuary Chinese #WiseFit #Hanzi`;
 
-    navigator.clipboard.writeText(textToCopy).then(() => {
+    const onCopied = () => {
       setCopiedId(item.id);
       playSound('correct');
       setTimeout(() => setCopiedId(null), 2000);
-    });
+    };
+
+    const fallbackCopy = () => {
+      try {
+        const textarea = document.createElement('textarea');
+        textarea.value = textToCopy;
+        textarea.style.position = 'fixed';
+        textarea.style.opacity = '0';
+        document.body.appendChild(textarea);
+        textarea.focus();
+        textarea.select();
+        document.execCommand('copy');
+        document.body.removeChild(textarea);
+        onCopied();
+      } catch {}
+    };
+
+    if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+      navigator.clipboard.writeText(textToCopy).then(onCopied).catch(fallbackCopy);
+    } else {
+      fallbackCopy();
+    }
   };
 
   const handleCopyQuizSocial = (vocab: VocabItem, e?: React.MouseEvent) => {
@@ -4450,6 +4526,7 @@ export const ChineseVocabView: React.FC<ChineseVocabViewProps> = ({ isDarkMode, 
               existingChars={existingCharactersSet}
               dictionaryCount={fullVocabList.length}
               playerName={user?.displayName || user?.email?.split('@')[0] || undefined}
+              customQuotes={customQuotes}
             />
           </motion.div>
         )}

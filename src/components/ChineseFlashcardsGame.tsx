@@ -82,6 +82,7 @@ export interface ChineseFlashcardsGameProps {
   existingChars?: Set<string>;
   dictionaryCount?: number;
   playerName?: string;
+  customQuotes?: Record<string, { quote: string; translation: string; pinyin?: string; serbian?: string }>;
 }
 
 export type PacingMode = 'manual' | 'relaxed' | 'normal';
@@ -141,7 +142,8 @@ export const ChineseFlashcardsGame: React.FC<ChineseFlashcardsGameProps> = ({
   onSaveWordToDict,
   existingChars,
   dictionaryCount,
-  playerName
+  playerName,
+  customQuotes
 }) => {
   // Game Mode: 'cards' (3D flip deck), 'match' (Memory match pairs), 'speed' (Quick multiple choice)
   const [gameMode, setGameMode] = useState<GameMode>('cards');
@@ -278,15 +280,30 @@ export const ChineseFlashcardsGame: React.FC<ChineseFlashcardsGameProps> = ({
   const mismatchTimeoutRef = useRef<any>(null);
   const slideshowTimerRef = useRef<any>(null);
 
+  const resolveQuote = useCallback((item: VocabItem) => {
+    if (customQuotes?.[item.id]) return customQuotes[item.id];
+    if (customQuotes?.[item.char]) return customQuotes[item.char];
+    try {
+      const raw = localStorage.getItem('wisefit_chinese_custom_quotes');
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed?.[item.id]) return parsed[item.id];
+        if (parsed?.[item.char]) return parsed[item.char];
+      }
+    } catch {}
+    return getChineseQuoteForItem(item);
+  }, [customQuotes]);
+
   // Social Media Share / Copy Word Handler
   const handleCopyCardSocial = useCallback((item: VocabItem, e?: React.MouseEvent) => {
     if (e) e.stopPropagation();
-    const quote = getChineseQuoteForItem(item);
+    const quote = resolveQuote(item);
+    const quoteMeaning = quote?.serbian || quote?.translation || '';
     const textToCopy = `🇨🇳 Kineski Karakter: 【 ${item.char} 】
 • Pinyin: ${item.pinyin}
 • Vuk Izgovor: /${item.vuk}/
 • Značenje: ${item.translation} (${item.english})
-${item.radical ? `• Radikal: ${item.radical}\n` : ''}${quote?.quote ? `• Mudrost: "${quote.quote}" — ${quote.translation}\n` : ''}
+${item.radical ? `• Radikal: ${item.radical}\n` : ''}${quote?.quote ? `• Mudrost: "${quote.quote}"${quoteMeaning ? ` — ${quoteMeaning}` : ''}\n` : ''}
 🧘 Naučeno na WiseFit Digital Sanctuary #WiseFit #Chinese #Hanzi #Mudrost`;
 
     const markSuccess = () => {
@@ -317,7 +334,7 @@ ${item.radical ? `• Radikal: ${item.radical}\n` : ''}${quote?.quote ? `• Mud
         markSuccess();
       } catch {}
     }
-  }, []);
+  }, [resolveQuote]);
 
   // Lazy-load the 5-tier HSK 3.0 Movies & Books workbook dataset
   const handleSelectMoviesBooksTier = useCallback(async (tierId: MoviesBooksTierId) => {
@@ -2204,7 +2221,7 @@ ${item.radical ? `• Radikal: ${item.radical}\n` : ''}${quote?.quote ? `• Mud
 
                       {/* Wise Quote / Idiom Snippet */}
                       {(() => {
-                        const q = getChineseQuoteForItem(currentCard);
+                        const q = resolveQuote(currentCard);
                         if (!q) return null;
                         const cardHanziSet = new Set(
                           [...(currentCard.char || '')].filter((ch) => /[\u4e00-\u9fff]/.test(ch))

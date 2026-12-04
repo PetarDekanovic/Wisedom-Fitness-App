@@ -1048,27 +1048,31 @@ export const HebrewVocabView: React.FC<HebrewVocabViewProps> = ({ isDarkMode, is
   };
 
   const getItemTransliteration = (item: HebrewVocabItem) => {
-    return customPronunciations[item.id]?.transliteration || item.transliteration;
+    const ov = customPronunciations[item.id] || customPronunciations[item.char];
+    return ov?.transliteration || item.transliteration;
   };
 
   const getItemVuk = (item: HebrewVocabItem) => {
-    return customPronunciations[item.id]?.vuk || item.vuk;
+    const ov = customPronunciations[item.id] || customPronunciations[item.char];
+    return ov?.vuk || item.vuk;
   };
 
   const getItemTranslation = (item: HebrewVocabItem) => {
-    return customPronunciations[item.id]?.translation || item.translation;
+    const ov = customPronunciations[item.id] || customPronunciations[item.char];
+    return ov?.translation || item.translation;
   };
 
   const getItemEnglish = (item: HebrewVocabItem) => {
-    return customPronunciations[item.id]?.english || item.english;
+    const ov = customPronunciations[item.id] || customPronunciations[item.char];
+    return ov?.english || item.english;
   };
 
   const openEditModal = (item: HebrewVocabItem, e?: React.MouseEvent) => {
     if (e) e.stopPropagation();
-    const qInfo = getItemQuote(item);
+    const qInfo = getItemQuote(item) as any;
     setEditingItem(item);
-    setEditQuoteText(qInfo.quote);
-    setEditQuoteTranslation(qInfo.translation);
+    setEditQuoteText(qInfo?.quote || '');
+    setEditQuoteTranslation(qInfo?.serbian || qInfo?.translation || '');
     setEditTransliteration(getItemTransliteration(item));
     setEditVuk(getItemVuk(item));
     setEditTranslation(getItemTranslation(item));
@@ -1078,25 +1082,61 @@ export const HebrewVocabView: React.FC<HebrewVocabViewProps> = ({ isDarkMode, is
   const handleSaveEdit = () => {
     if (!editingItem) return;
 
+    const quoteEntry = {
+      quote: editQuoteText,
+      translation: editQuoteTranslation,
+      serbian: editQuoteTranslation,
+    };
     const newQuotes = {
       ...customQuotes,
-      [editingItem.id]: { quote: editQuoteText, translation: editQuoteTranslation },
-      [editingItem.char]: { quote: editQuoteText, translation: editQuoteTranslation },
+      [editingItem.id]: quoteEntry,
+      [editingItem.char]: quoteEntry,
     };
     setCustomQuotes(newQuotes);
-    localStorage.setItem('wisefit_hebrew_custom_quotes', JSON.stringify(newQuotes));
+    try {
+      localStorage.setItem('wisefit_hebrew_custom_quotes', JSON.stringify(newQuotes));
+    } catch {}
 
+    const pronEntry = {
+      transliteration: editTransliteration,
+      vuk: editVuk,
+      translation: editTranslation,
+      english: editEnglish,
+    };
     const newPronunciations = {
       ...customPronunciations,
-      [editingItem.id]: {
-        transliteration: editTransliteration,
-        vuk: editVuk,
-        translation: editTranslation,
-        english: editEnglish,
-      }
+      [editingItem.id]: pronEntry,
+      [editingItem.char]: pronEntry,
     };
     setCustomPronunciations(newPronunciations);
-    localStorage.setItem('wisefit_hebrew_custom_pronunciations', JSON.stringify(newPronunciations));
+    try {
+      localStorage.setItem('wisefit_hebrew_custom_pronunciations', JSON.stringify(newPronunciations));
+    } catch {}
+
+    // Also update savedCustomWords directly if this word was user-saved (e.g. from AI Configurator)
+    setSavedCustomWords(prev => {
+      let changed = false;
+      const updated = prev.map(w => {
+        if (w.id === editingItem.id || w.char === editingItem.char) {
+          changed = true;
+          return {
+            ...w,
+            transliteration: editTransliteration || w.transliteration,
+            vuk: editVuk || w.vuk,
+            translation: editTranslation || w.translation,
+            english: editEnglish || w.english,
+          };
+        }
+        return w;
+      });
+      if (changed) {
+        try {
+          localStorage.setItem('wisefit_hebrew_custom_words', JSON.stringify(updated));
+        } catch {}
+        return updated;
+      }
+      return prev;
+    });
 
     setEditingItem(null);
   };
@@ -1107,12 +1147,17 @@ export const HebrewVocabView: React.FC<HebrewVocabViewProps> = ({ isDarkMode, is
     delete newQuotes[editingItem.id];
     delete newQuotes[editingItem.char];
     setCustomQuotes(newQuotes);
-    localStorage.setItem('wisefit_hebrew_custom_quotes', JSON.stringify(newQuotes));
+    try {
+      localStorage.setItem('wisefit_hebrew_custom_quotes', JSON.stringify(newQuotes));
+    } catch {}
 
     const newPronunciations = { ...customPronunciations };
     delete newPronunciations[editingItem.id];
+    delete newPronunciations[editingItem.char];
     setCustomPronunciations(newPronunciations);
-    localStorage.setItem('wisefit_hebrew_custom_pronunciations', JSON.stringify(newPronunciations));
+    try {
+      localStorage.setItem('wisefit_hebrew_custom_pronunciations', JSON.stringify(newPronunciations));
+    } catch {}
 
     setEditingItem(null);
   };
@@ -1430,19 +1475,45 @@ export const HebrewVocabView: React.FC<HebrewVocabViewProps> = ({ isDarkMode, is
 
   const handleCopy = (item: HebrewVocabItem, e: React.MouseEvent) => {
     e.stopPropagation();
-    const quoteInfo = getHebrewQuoteForItem(item);
-    const quoteSection = quoteInfo 
-      ? `\n\n📜 Izreka / Mudrost:\n${quoteInfo.quote}\n"${quoteInfo.translation}"` 
+    const quoteInfo = getItemQuote(item) as any;
+    const transliterationText = getItemTransliteration(item);
+    const vukText = getItemVuk(item);
+    const translationText = getItemTranslation(item);
+    const englishText = getItemEnglish(item);
+    const quoteMeaning = quoteInfo?.serbian || quoteInfo?.translation || '';
+    const quoteSection = quoteInfo && quoteInfo.quote
+      ? `\n\n📜 Izreka / Mudrost:\n${quoteInfo.quote}${quoteInfo.vuk ? `\n/${quoteInfo.vuk}/` : ''}${quoteMeaning ? `\n"${quoteMeaning}"` : ''}`
       : '';
-    const textToCopy = `${item.emoji} ${item.char} [${item.transliteration}] (${item.vuk})\n🇭🇷 Značenje: ${item.translation}\n🇬🇧 English: ${item.english}${item.root ? `\n🌱 Koren: ${item.root}` : ''}${quoteSection}\n\n✨ WiseFit Sanctuary Hebrew #WiseFit #Hebrew`;
+    const textToCopy = `${item.emoji} ${item.char} [${transliterationText}] (${vukText})\n🇭🇷 Značenje: ${translationText}\n🇬🇧 English: ${englishText}${item.root ? `\n🌱 Koren: ${item.root}` : ''}${quoteSection}\n\n✨ WiseFit Sanctuary Hebrew #WiseFit #Hebrew`;
 
-    navigator.clipboard.writeText(textToCopy).then(() => {
+    const onCopied = () => {
       setCopiedId(item.id);
       playSound('correct');
       setTimeout(() => {
         setCopiedId(null);
       }, 2000);
-    });
+    };
+
+    const fallbackCopy = () => {
+      try {
+        const textarea = document.createElement('textarea');
+        textarea.value = textToCopy;
+        textarea.style.position = 'fixed';
+        textarea.style.opacity = '0';
+        document.body.appendChild(textarea);
+        textarea.focus();
+        textarea.select();
+        document.execCommand('copy');
+        document.body.removeChild(textarea);
+        onCopied();
+      } catch {}
+    };
+
+    if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+      navigator.clipboard.writeText(textToCopy).then(onCopied).catch(fallbackCopy);
+    } else {
+      fallbackCopy();
+    }
   };
 
   const playSound = (type: 'correct' | 'wrong' | 'complete') => {
@@ -1646,18 +1717,29 @@ export const HebrewVocabView: React.FC<HebrewVocabViewProps> = ({ isDarkMode, is
   };
 
   const fullVocabList = useMemo(() => {
-    if (savedCustomWords.length === 0) return HEBREW_VOCAB_DATA;
+    const source = savedCustomWords.length === 0 ? HEBREW_VOCAB_DATA : [...savedCustomWords, ...HEBREW_VOCAB_DATA];
     const seen = new Set<string>();
     const list: HebrewVocabItem[] = [];
-    for (const item of [...savedCustomWords, ...HEBREW_VOCAB_DATA]) {
+    for (const item of source) {
       const k = stripNikud(item.char.trim());
       if (!seen.has(k)) {
         seen.add(k);
-        list.push(item);
+        const ov = customPronunciations[item.id] || customPronunciations[item.char];
+        if (ov) {
+          list.push({
+            ...item,
+            transliteration: ov.transliteration || item.transliteration,
+            vuk: ov.vuk || item.vuk,
+            translation: ov.translation || item.translation,
+            english: ov.english || item.english,
+          });
+        } else {
+          list.push(item);
+        }
       }
     }
     return list;
-  }, [savedCustomWords]);
+  }, [savedCustomWords, customPronunciations]);
 
   const existingHebrewCharsSet = useMemo(() => {
     const s = new Set<string>();
@@ -4223,6 +4305,7 @@ export const HebrewVocabView: React.FC<HebrewVocabViewProps> = ({ isDarkMode, is
               initialMode={flashcardsInitialMode}
               onSwitchToQuiz={() => { setActiveTab('quiz'); generateQuizRound(); }}
               playerName={user?.displayName || user?.email?.split('@')[0] || undefined}
+              customQuotes={customQuotes}
             />
           </motion.div>
         )}

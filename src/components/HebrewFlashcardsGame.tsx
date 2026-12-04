@@ -59,6 +59,7 @@ export interface HebrewFlashcardsGameProps {
   initialMode?: GameMode;
   onSwitchToQuiz?: () => void;
   playerName?: string;
+  customQuotes?: Record<string, { quote: string; translation: string; serbian?: string; vuk?: string; source?: string; english?: string }>;
 }
 
 export type PacingMode = 'manual' | 'relaxed' | 'normal';
@@ -129,7 +130,8 @@ export const HebrewFlashcardsGame: React.FC<HebrewFlashcardsGameProps> = ({
   isGirlyMode,
   initialMode = 'cards',
   onSwitchToQuiz,
-  playerName
+  playerName,
+  customQuotes
 }) => {
   // Game Mode: 'cards' (3D flip deck), 'match' (Memory match pairs), 'speed' (Izazov Znanja)
   const [gameMode, setGameMode] = useState<GameMode>(initialMode);
@@ -254,15 +256,30 @@ export const HebrewFlashcardsGame: React.FC<HebrewFlashcardsGameProps> = ({
   const mismatchTimeoutRef = useRef<any>(null);
   const slideshowTimerRef = useRef<any>(null);
 
+  const resolveQuote = useCallback((item: HebrewVocabItem) => {
+    if (customQuotes?.[item.id]) return customQuotes[item.id];
+    if (customQuotes?.[item.char]) return customQuotes[item.char];
+    try {
+      const raw = localStorage.getItem('wisefit_hebrew_custom_quotes');
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed?.[item.id]) return parsed[item.id];
+        if (parsed?.[item.char]) return parsed[item.char];
+      }
+    } catch {}
+    return getHebrewQuoteForItem(item);
+  }, [customQuotes]);
+
   // Social Media Share / Copy Word Handler
   const handleCopyCardSocial = useCallback((item: HebrewVocabItem, e?: React.MouseEvent) => {
     if (e) e.stopPropagation();
-    const quote = getHebrewQuoteForItem(item);
+    const quote = resolveQuote(item);
+    const quoteMeaning = quote?.serbian || quote?.translation || '';
     const textToCopy = `🇮🇱 Hebrejska Reč: 【 ${item.char} 】
 • Vuk Izgovor: /${item.vuk}/
 • Transliteracija: ${item.transliteration}
 • Značenje: ${item.translation} (${item.english})
-${item.root ? `• Koren (Shoresh): ${item.root}\n` : ''}${quote?.quote ? `• Mudrost: "${quote.quote}" — ${quote.translation}\n` : ''}
+${item.root ? `• Koren (Shoresh): ${item.root}\n` : ''}${quote?.quote ? `• Mudrost: "${quote.quote}"${quoteMeaning ? ` — ${quoteMeaning}` : ''}\n` : ''}
 🧘 Naučeno na WiseFit Digital Sanctuary #WiseFit #Hebrew #Ivrit #Mudrost`;
 
     const markSuccess = () => {
@@ -293,7 +310,7 @@ ${item.root ? `• Koren (Shoresh): ${item.root}\n` : ''}${quote?.quote ? `• M
         markSuccess();
       } catch {}
     }
-  }, []);
+  }, [resolveQuote]);
 
   // Filter vocabulary pool based on category and mastery
   const filteredPool = useMemo(() => {
@@ -1737,7 +1754,7 @@ ${item.root ? `• Koren (Shoresh): ${item.root}\n` : ''}${quote?.quote ? `• M
 
                       {/* Illuminated Multi-Color Jewish Proverb Snippet */}
                       {(() => {
-                        const q = getHebrewQuoteForItem(currentCard);
+                        const q = resolveQuote(currentCard);
                         return (
                           <div className={cn(
                             "p-3.5 rounded-2xl border text-xs max-w-lg mx-auto space-y-1 text-left",
@@ -1747,7 +1764,7 @@ ${item.root ? `• Koren (Shoresh): ${item.root}\n` : ''}${quote?.quote ? `• M
                               <span className="text-[10px] font-mono font-black uppercase tracking-wider text-amber-400">
                                 📜 {q.source || 'Jevrejska Mudrost'}
                               </span>
-                              <span className="text-[10px] font-mono text-emerald-400">/{q.vuk}/</span>
+                              {q.vuk && <span className="text-[10px] font-mono text-emerald-400">/{q.vuk}/</span>}
                             </div>
                             <p dir="rtl" className={cn("font-bold text-sm font-serif", isDarkMode ? "text-amber-200" : "text-amber-900")}>{q.quote}</p>
                             <p className={cn("text-[11px] font-semibold", isDarkMode ? "text-cyan-200" : "text-blue-900")}>„{q.serbian || q.translation}”</p>
@@ -2367,7 +2384,7 @@ ${item.root ? `• Koren (Shoresh): ${item.root}\n` : ''}${quote?.quote ? `• M
                     )}
 
                     {(() => {
-                      const q = getHebrewQuoteForItem(speedQuestions[speedQuestionIdx].vocab);
+                      const q = resolveQuote(speedQuestions[speedQuestionIdx].vocab);
                       return (
                         <div className={cn(
                           "p-3 rounded-xl border text-[11px] space-y-1 mt-1",
@@ -2375,7 +2392,7 @@ ${item.root ? `• Koren (Shoresh): ${item.root}\n` : ''}${quote?.quote ? `• M
                         )}>
                           <div className="flex items-center justify-between gap-2">
                             <span className="font-mono font-black uppercase text-[10px] text-amber-400">📜 {q.source || 'Jevrejska Poslovica'}</span>
-                            <span className="font-mono text-[10px] text-emerald-400">/{q.vuk}/</span>
+                            {q.vuk && <span className="font-mono text-[10px] text-emerald-400">/{q.vuk}/</span>}
                           </div>
                           <p dir="rtl" className={cn("font-serif font-bold text-sm", isDarkMode ? "text-amber-200" : "text-amber-900")}>{q.quote}</p>
                           <p className={cn("font-semibold", isDarkMode ? "text-cyan-200" : "text-blue-900")}>„{q.serbian || q.translation}”</p>
