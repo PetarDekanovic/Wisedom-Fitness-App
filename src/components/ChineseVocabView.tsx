@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
   Volume2, 
@@ -45,6 +45,11 @@ import { ChineseDictExplorerModal } from './ChineseDictExplorerModal';
 import { buildLinguisticChineseTranslation } from '../lib/chineseTranslatorEngine';
 import { ChineseRealLifeExamples } from './ChineseRealLifeExamples';
 import { ChineseAiTutorAlice } from './ChineseAiTutorAlice';
+import {
+  readLocalLanguageProgress,
+  syncLanguageProgressOnLogin,
+  persistLanguageProgress,
+} from '../lib/rpgHeroSystem';
 
 export type { VocabItem };
 
@@ -1375,14 +1380,22 @@ export const ChineseVocabView: React.FC<ChineseVocabViewProps> = ({ isDarkMode, 
   const [isAnswered, setIsAnswered] = useState(false);
   const [lives, setLives] = useState(3);
   const [score, setScore] = useState(0);
-  const [highScore, setHighScore] = useState(0);
+  const [highScore, setHighScore] = useState<number>(() => readLocalLanguageProgress('chinese', user?.uid).highScore);
   const [quizComplete, setQuizComplete] = useState(false);
   const [quizStreak, setQuizStreak] = useState(0);
   const [quizScorePopup, setQuizScorePopup] = useState<{ id: number; text: string } | null>(null);
   const [quizCopiedWordId, setQuizCopiedWordId] = useState<string | null>(null);
 
-  // Persistence
-  const [masteredIds, setMasteredIds] = useState<string[]>([]);
+  // Persistence (hydrate immediately from local cache so hero bar never flashes 0%)
+  const [masteredIds, setMasteredIds] = useState<string[]>(() => readLocalLanguageProgress('chinese', user?.uid).masteredIds);
+  const masteredIdsRef = useRef<string[]>(masteredIds);
+  const highScoreRef = useRef<number>(highScore);
+  useEffect(() => {
+    masteredIdsRef.current = masteredIds;
+  }, [masteredIds]);
+  useEffect(() => {
+    highScoreRef.current = highScore;
+  }, [highScore]);
   const [isPronouncing, setIsPronouncing] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
@@ -1542,48 +1555,52 @@ export const ChineseVocabView: React.FC<ChineseVocabViewProps> = ({ isDarkMode, 
   };
 
   useEffect(() => {
+    let cancelled = false;
     const loadProgress = async () => {
-      if (user) {
-        try {
-          const docRef = doc(db, 'users', user.uid, 'progress', 'chinese');
-          const docSnap = await getDoc(docRef);
-          if (docSnap.exists()) {
-            const data = docSnap.data();
-            setMasteredIds(data.masteredIds || []);
-            setHighScore(data.highScore || 0);
-          }
-        } catch (e) {
-          console.error(e);
+      if (user?.uid) {
+        const localCached = readLocalLanguageProgress('chinese', user.uid);
+        if (!cancelled && (localCached.masteredIds.length > masteredIdsRef.current.length || localCached.highScore > highScoreRef.current)) {
+          const preMerged = Array.from(new Set([...masteredIdsRef.current, ...localCached.masteredIds]));
+          const preScore = Math.max(highScoreRef.current, localCached.highScore);
+          masteredIdsRef.current = preMerged;
+          highScoreRef.current = preScore;
+          setMasteredIds(preMerged);
+          setHighScore(preScore);
+        }
+        const synced = await syncLanguageProgressOnLogin('chinese', user.uid);
+        if (!cancelled) {
+          const finalMastered = Array.from(new Set([...masteredIdsRef.current, ...synced.masteredIds]));
+          const finalScore = Math.max(highScoreRef.current, synced.highScore);
+          masteredIdsRef.current = finalMastered;
+          highScoreRef.current = finalScore;
+          setMasteredIds(finalMastered);
+          setHighScore(finalScore);
         }
       } else {
-        const localMastered = localStorage.getItem('wf_chinese_mastered');
-        const localHighScore = localStorage.getItem('wf_chinese_highscore');
-        if (localMastered) setMasteredIds(JSON.parse(localMastered));
-        if (localHighScore) setHighScore(parseInt(localHighScore, 10));
+        const local = readLocalLanguageProgress('chinese');
+        if (!cancelled) {
+          masteredIdsRef.current = local.masteredIds;
+          highScoreRef.current = local.highScore;
+          setMasteredIds(local.masteredIds);
+          setHighScore(local.highScore);
+        }
       }
     };
     loadProgress();
-  }, [user]);
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.uid]);
 
   const saveProgress = async (newMastered: string[], newHighScore: number) => {
-    setMasteredIds(newMastered);
-    if (newHighScore > highScore) setHighScore(newHighScore);
+    const deduped = Array.from(new Set(newMastered));
+    const nextHigh = Math.max(highScoreRef.current, newHighScore);
+    masteredIdsRef.current = deduped;
+    highScoreRef.current = nextHigh;
+    setMasteredIds(deduped);
+    setHighScore(nextHigh);
 
-    if (user) {
-      try {
-        const docRef = doc(db, 'users', user.uid, 'progress', 'chinese');
-        await setDoc(docRef, {
-          masteredIds: newMastered,
-          highScore: Math.max(highScore, newHighScore),
-          lastUpdated: new Date().toISOString()
-        }, { merge: true });
-      } catch (e) {
-        console.error(e);
-      }
-    } else {
-      localStorage.setItem('wf_chinese_mastered', JSON.stringify(newMastered));
-      localStorage.setItem('wf_chinese_highscore', Math.max(highScore, newHighScore).toString());
-    }
+    await persistLanguageProgress('chinese', deduped, nextHigh, user?.uid);
   };
 
   const filteredVocab = useMemo(() => {
@@ -1604,14 +1621,15 @@ export const ChineseVocabView: React.FC<ChineseVocabViewProps> = ({ isDarkMode, 
 
   const toggleMastered = (id: string, e?: React.MouseEvent) => {
     if (e) e.stopPropagation();
+    const current = masteredIdsRef.current;
     let updated: string[];
-    if (masteredIds.includes(id)) {
-      updated = masteredIds.filter(mid => mid !== id);
+    if (current.includes(id)) {
+      updated = current.filter(mid => mid !== id);
     } else {
-      updated = [...masteredIds, id];
+      updated = [...current, id];
       playSound('correct');
     }
-    saveProgress(updated, highScore);
+    saveProgress(updated, highScoreRef.current);
   };
 
   const handleCopy = (item: VocabItem, e: React.MouseEvent) => {
@@ -4526,6 +4544,7 @@ export const ChineseVocabView: React.FC<ChineseVocabViewProps> = ({ isDarkMode, 
               existingChars={existingCharactersSet}
               dictionaryCount={fullVocabList.length}
               playerName={user?.displayName || user?.email?.split('@')[0] || undefined}
+              userId={user?.uid}
               customQuotes={customQuotes}
             />
           </motion.div>

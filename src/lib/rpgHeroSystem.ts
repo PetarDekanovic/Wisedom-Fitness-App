@@ -1,3 +1,5 @@
+import { doc, getDoc, setDoc } from 'firebase/firestore';
+import { auth, db } from '../firebase';
 import wizardPortrait from '../assets/images/hero_class_wizard_1796325841442.jpg';
 import paladinPortrait from '../assets/images/hero_class_paladin_1796325840898.jpg';
 import barbarianPortrait from '../assets/images/hero_class_barbarian_1796325842797.jpg';
@@ -168,8 +170,31 @@ const STORAGE_HERO_CLASS_KEY = 'wisefit_rpg_hero_class_v1';
 const STORAGE_BATTLE_TAG_KEY = 'wisefit_rpg_battle_tag_v1';
 const STORAGE_SFX_MUTED_KEY = 'wisefit_rpg_sfx_muted_v1';
 
-export function getStoredHeroClass(): HeroClassId {
+enum ProgressFirestoreOp {
+  GET = 'get',
+  WRITE = 'write',
+}
+
+function logFirestoreProgressError(error: unknown, operationType: ProgressFirestoreOp, path: string): void {
+  const errInfo = {
+    error: error instanceof Error ? error.message : String(error),
+    operationType,
+    path,
+    authInfo: {
+      userId: auth.currentUser?.uid ?? null,
+      email: auth.currentUser?.email ?? null,
+      emailVerified: auth.currentUser?.emailVerified ?? null,
+    },
+  };
+  console.error('[WiseFit Hero Sync] Firestore Error:', JSON.stringify(errInfo));
+}
+
+export function getStoredHeroClass(userId?: string): HeroClassId {
   try {
+    if (userId) {
+      const userRaw = localStorage.getItem(`${STORAGE_HERO_CLASS_KEY}_${userId}`) as HeroClassId | null;
+      if (userRaw && HERO_CLASSES[userRaw]) return userRaw;
+    }
     const raw = localStorage.getItem(STORAGE_HERO_CLASS_KEY) as HeroClassId | null;
     if (raw && HERO_CLASSES[raw]) return raw;
   } catch {
@@ -178,18 +203,25 @@ export function getStoredHeroClass(): HeroClassId {
   return 'paladin';
 }
 
-export function saveStoredHeroClass(classId: HeroClassId): void {
+export function saveStoredHeroClass(classId: HeroClassId, userId?: string): void {
   try {
     localStorage.setItem(STORAGE_HERO_CLASS_KEY, classId);
+    if (userId) {
+      localStorage.setItem(`${STORAGE_HERO_CLASS_KEY}_${userId}`, classId);
+    }
   } catch {
     // ignore
   }
 }
 
-export function getStoredBattleTag(fallbackName?: string): string {
+export function getStoredBattleTag(fallbackName?: string, userId?: string): string {
   try {
+    if (userId) {
+      const userStored = localStorage.getItem(`${STORAGE_BATTLE_TAG_KEY}_${userId}`);
+      if (userStored && userStored.trim().length > 0) return userStored.trim().slice(0, 20);
+    }
     const stored = localStorage.getItem(STORAGE_BATTLE_TAG_KEY);
-    if (stored && stored.trim().length > 0) return stored.trim();
+    if (stored && stored.trim().length > 0) return stored.trim().slice(0, 20);
   } catch {
     // ignore
   }
@@ -199,14 +231,226 @@ export function getStoredBattleTag(fallbackName?: string): string {
   return 'Seeker';
 }
 
-export function saveStoredBattleTag(tag: string): void {
+export function saveStoredBattleTag(tag: string, userId?: string): void {
   try {
     const cleaned = tag.trim().slice(0, 20);
     if (cleaned) {
       localStorage.setItem(STORAGE_BATTLE_TAG_KEY, cleaned);
+      if (userId) {
+        localStorage.setItem(`${STORAGE_BATTLE_TAG_KEY}_${userId}`, cleaned);
+      }
     }
   } catch {
     // ignore
+  }
+}
+
+export interface CloudHeroProfile {
+  heroClass: HeroClassId;
+  battleTag: string;
+  updatedAt: string;
+}
+
+export async function loadCloudHeroProfile(userId: string): Promise<CloudHeroProfile | null> {
+  const path = `users/${userId}/progress/rpg_hero`;
+  try {
+    const ref = doc(db, 'users', userId, 'progress', 'rpg_hero');
+    const snap = await getDoc(ref);
+    if (!snap.exists()) return null;
+    const data = snap.data();
+    const heroClass = (typeof data.heroClass === 'string' && HERO_CLASSES[data.heroClass as HeroClassId])
+      ? (data.heroClass as HeroClassId)
+      : 'paladin';
+    const battleTag = typeof data.battleTag === 'string' && data.battleTag.trim().length > 0
+      ? data.battleTag.trim().slice(0, 20)
+      : 'Seeker';
+    saveStoredHeroClass(heroClass, userId);
+    saveStoredBattleTag(battleTag, userId);
+    return {
+      heroClass,
+      battleTag,
+      updatedAt: typeof data.updatedAt === 'string' ? data.updatedAt : new Date().toISOString(),
+    };
+  } catch (error) {
+    logFirestoreProgressError(error, ProgressFirestoreOp.GET, path);
+    return null;
+  }
+}
+
+export async function saveCloudHeroProfile(
+  userId: string,
+  heroClass: HeroClassId,
+  battleTag: string
+): Promise<void> {
+  const cleanedTag = (battleTag || 'Seeker').trim().slice(0, 20) || 'Seeker';
+  saveStoredHeroClass(heroClass, userId);
+  saveStoredBattleTag(cleanedTag, userId);
+
+  const path = `users/${userId}/progress/rpg_hero`;
+  try {
+    const ref = doc(db, 'users', userId, 'progress', 'rpg_hero');
+    await setDoc(
+      ref,
+      {
+        heroClass,
+        battleTag: cleanedTag,
+        updatedAt: new Date().toISOString(),
+      },
+      { merge: true }
+    );
+  } catch (error) {
+    logFirestoreProgressError(error, ProgressFirestoreOp.WRITE, path);
+  }
+}
+
+export function readLocalLanguageProgress(
+  language: 'hebrew' | 'chinese',
+  userId?: string
+): { masteredIds: string[]; highScore: number } {
+  const baseMasteredKey = language === 'hebrew' ? 'wf_hebrew_mastered' : 'wf_chinese_mastered';
+  const baseScoreKey = language === 'hebrew' ? 'wf_hebrew_highscore' : 'wf_chinese_highscore';
+  const mergedSet = new Set<string>();
+  let maxScore = 0;
+
+  const parseArray = (raw: string | null) => {
+    if (!raw) return;
+    try {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        for (const id of parsed) {
+          if (typeof id === 'string' && id.trim().length > 0) mergedSet.add(id);
+        }
+      }
+    } catch {
+      // ignore corrupt storage
+    }
+  };
+
+  try {
+    parseArray(localStorage.getItem(baseMasteredKey));
+    if (userId) {
+      parseArray(localStorage.getItem(`${baseMasteredKey}_${userId}`));
+    }
+    const rawScore = localStorage.getItem(baseScoreKey);
+    if (rawScore) maxScore = Math.max(maxScore, parseInt(rawScore, 10) || 0);
+    if (userId) {
+      const userScore = localStorage.getItem(`${baseScoreKey}_${userId}`);
+      if (userScore) maxScore = Math.max(maxScore, parseInt(userScore, 10) || 0);
+    }
+  } catch {
+    // ignore
+  }
+
+  return { masteredIds: Array.from(mergedSet), highScore: maxScore };
+}
+
+export function writeLocalLanguageProgress(
+  language: 'hebrew' | 'chinese',
+  masteredIds: string[],
+  highScore: number,
+  userId?: string
+): void {
+  const baseMasteredKey = language === 'hebrew' ? 'wf_hebrew_mastered' : 'wf_chinese_mastered';
+  const baseScoreKey = language === 'hebrew' ? 'wf_hebrew_highscore' : 'wf_chinese_highscore';
+  const deduped = Array.from(new Set(masteredIds.filter((id) => typeof id === 'string' && id.length > 0)));
+  const safeScore = Math.max(0, Math.floor(highScore || 0));
+
+  try {
+    localStorage.setItem(baseMasteredKey, JSON.stringify(deduped));
+    localStorage.setItem(baseScoreKey, String(safeScore));
+    if (userId) {
+      localStorage.setItem(`${baseMasteredKey}_${userId}`, JSON.stringify(deduped));
+      localStorage.setItem(`${baseScoreKey}_${userId}`, String(safeScore));
+    }
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+export async function syncLanguageProgressOnLogin(
+  language: 'hebrew' | 'chinese',
+  userId: string
+): Promise<{ masteredIds: string[]; highScore: number }> {
+  const local = readLocalLanguageProgress(language, userId);
+  const path = `users/${userId}/progress/${language}`;
+
+  try {
+    const ref = doc(db, 'users', userId, 'progress', language);
+    const snap = await getDoc(ref);
+    const cloudData = snap.exists() ? snap.data() : null;
+    const cloudMastered: string[] = Array.isArray(cloudData?.masteredIds)
+      ? cloudData.masteredIds.filter((id: unknown): id is string => typeof id === 'string' && id.length > 0)
+      : [];
+    const cloudHighScore: number = typeof cloudData?.highScore === 'number' ? cloudData.highScore : 0;
+
+    // Union merge: never lose words learned offline/locally OR in cloud!
+    const mergedMastered = Array.from(new Set([...cloudMastered, ...local.masteredIds]));
+    const mergedHighScore = Math.max(cloudHighScore, local.highScore);
+
+    // Always persist merged result locally so instant reload never flashes 0
+    writeLocalLanguageProgress(language, mergedMastered, mergedHighScore, userId);
+
+    // If local had words or score not yet in cloud (or doc didn't exist yet), push merged state to Firestore immediately
+    const needsCloudPush =
+      !snap.exists() ||
+      mergedMastered.length > cloudMastered.length ||
+      mergedHighScore > cloudHighScore ||
+      typeof cloudData?.heroLevel !== 'number';
+
+    if (needsCloudPush) {
+      const levelInfo = calculateHeroLevel(mergedMastered.length);
+      await setDoc(
+        ref,
+        {
+          masteredIds: mergedMastered.slice(0, 5000),
+          highScore: mergedHighScore,
+          heroLevel: levelInfo.level,
+          learnedCount: mergedMastered.length,
+          lastUpdated: new Date().toISOString(),
+        },
+        { merge: true }
+      );
+    }
+
+    return { masteredIds: mergedMastered, highScore: mergedHighScore };
+  } catch (error) {
+    logFirestoreProgressError(error, ProgressFirestoreOp.GET, path);
+    // Fallback gracefully to local cache so progress is NEVER wiped on network/rule error
+    return local;
+  }
+}
+
+export async function persistLanguageProgress(
+  language: 'hebrew' | 'chinese',
+  masteredIds: string[],
+  highScore: number,
+  userId?: string
+): Promise<void> {
+  const deduped = Array.from(new Set(masteredIds.filter((id) => typeof id === 'string' && id.length > 0))).slice(0, 5000);
+  const safeScore = Math.max(0, Math.floor(highScore || 0));
+
+  // ALWAYS write to localStorage first (both global and per-user) so progress is never lost even offline
+  writeLocalLanguageProgress(language, deduped, safeScore, userId);
+
+  if (!userId) return;
+
+  const path = `users/${userId}/progress/${language}`;
+  try {
+    const levelInfo = calculateHeroLevel(deduped.length);
+    const ref = doc(db, 'users', userId, 'progress', language);
+    await setDoc(
+      ref,
+      {
+        masteredIds: deduped,
+        highScore: safeScore,
+        heroLevel: levelInfo.level,
+        learnedCount: deduped.length,
+        lastUpdated: new Date().toISOString(),
+      },
+      { merge: true }
+    );
+  } catch (error) {
+    logFirestoreProgressError(error, ProgressFirestoreOp.WRITE, path);
   }
 }
 

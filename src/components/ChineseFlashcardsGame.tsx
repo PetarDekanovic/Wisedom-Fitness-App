@@ -66,7 +66,9 @@ import {
   getStoredHeroClass,
   saveStoredHeroClass,
   getStoredBattleTag,
-  saveStoredBattleTag
+  saveStoredBattleTag,
+  loadCloudHeroProfile,
+  saveCloudHeroProfile
 } from '../lib/rpgHeroSystem';
 
 export interface ChineseFlashcardsGameProps {
@@ -82,6 +84,7 @@ export interface ChineseFlashcardsGameProps {
   existingChars?: Set<string>;
   dictionaryCount?: number;
   playerName?: string;
+  userId?: string;
   customQuotes?: Record<string, { quote: string; translation: string; pinyin?: string; serbian?: string }>;
 }
 
@@ -143,23 +146,52 @@ export const ChineseFlashcardsGame: React.FC<ChineseFlashcardsGameProps> = ({
   existingChars,
   dictionaryCount,
   playerName,
+  userId,
   customQuotes
 }) => {
   // Game Mode: 'cards' (3D flip deck), 'match' (Memory match pairs), 'speed' (Quick multiple choice)
   const [gameMode, setGameMode] = useState<GameMode>('cards');
-  const [heroClassId, setHeroClassId] = useState<HeroClassId>(() => getStoredHeroClass());
-  const [battleTag, setBattleTag] = useState<string>(() => getStoredBattleTag(playerName));
+  const [heroClassId, setHeroClassId] = useState<HeroClassId>(() => getStoredHeroClass(userId));
+  const [battleTag, setBattleTag] = useState<string>(() => getStoredBattleTag(playerName, userId));
   const [isPvpArenaMode, setIsPvpArenaMode] = useState<boolean>(false);
+
+  // Sync RPG hero class & battle tag with Firestore across logins and devices
+  useEffect(() => {
+    if (!userId) return;
+    let cancelled = false;
+    const syncHero = async () => {
+      const cloud = await loadCloudHeroProfile(userId);
+      if (cancelled) return;
+      if (cloud) {
+        setHeroClassId(cloud.heroClass);
+        setBattleTag(cloud.battleTag);
+      } else {
+        const localClass = getStoredHeroClass(userId);
+        const localTag = getStoredBattleTag(playerName, userId);
+        await saveCloudHeroProfile(userId, localClass, localTag);
+      }
+    };
+    syncHero();
+    return () => {
+      cancelled = true;
+    };
+  }, [userId, playerName]);
 
   const handleSelectHeroClass = useCallback((id: HeroClassId) => {
     setHeroClassId(id);
-    saveStoredHeroClass(id);
-  }, []);
+    saveStoredHeroClass(id, userId);
+    if (userId) {
+      saveCloudHeroProfile(userId, id, battleTag);
+    }
+  }, [userId, battleTag]);
 
   const handleChangeBattleTag = useCallback((tag: string) => {
     setBattleTag(tag);
-    saveStoredBattleTag(tag);
-  }, []);
+    saveStoredBattleTag(tag, userId);
+    if (userId) {
+      saveCloudHeroProfile(userId, heroClassId, tag);
+    }
+  }, [userId, heroClassId]);
   const [selectedCategory, setSelectedCategory] = useState<string>('basic_70');
   const [filterMode, setFilterMode] = useState<'all' | 'unmastered' | 'mastered'>('all');
   const [autoSpeak, setAutoSpeak] = useState(true);

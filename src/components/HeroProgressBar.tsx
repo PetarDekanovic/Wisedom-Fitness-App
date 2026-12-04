@@ -53,21 +53,26 @@ export const HeroProgressBar: React.FC<HeroProgressBarProps> = ({
   const overallPct = totalVocabCount > 0 ? Math.min(100, Math.round((learnedCount / totalVocabCount) * 100)) : 0;
 
   const prevLevelRef = useRef<number>(levelInfo.level);
+  const prevLearnedRef = useRef<number>(learnedCount);
 
   useEffect(() => {
     setTagDraft(battleTag);
   }, [battleTag]);
 
   useEffect(() => {
-    if (levelInfo.level > prevLevelRef.current) {
+    const deltaWords = learnedCount - prevLearnedRef.current;
+    // Trigger celebration only for genuine gameplay mastery gains (1-2 words at a time), not bulk cloud hydration on login
+    if (levelInfo.level > prevLevelRef.current && deltaWords > 0 && deltaWords <= 2) {
       setLevelUpBanner(levelInfo.level);
       playRpgSfx('levelup');
       const timer = setTimeout(() => setLevelUpBanner(null), 4200);
       prevLevelRef.current = levelInfo.level;
+      prevLearnedRef.current = learnedCount;
       return () => clearTimeout(timer);
     }
     prevLevelRef.current = levelInfo.level;
-  }, [levelInfo.level]);
+    prevLearnedRef.current = learnedCount;
+  }, [levelInfo.level, learnedCount]);
 
   const handleSaveTag = () => {
     const cleaned = tagDraft.trim();

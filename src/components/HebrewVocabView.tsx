@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
   Volume2, 
@@ -46,6 +46,11 @@ import { HEBREW_VOCAB_EXPANDED, HebrewVocabItem, getHebrewQuoteForItem, HEBREW_F
 import { HEBREW_PROVERBS_AND_IDIOMS, stripNikud, type HebrewProverbType } from '../data/hebrewProverbsAndIdioms';
 import { HebrewFlashcardsGame, type GameMode } from './HebrewFlashcardsGame';
 import { HebrewDictExplorerModal } from './HebrewDictExplorerModal';
+import {
+  readLocalLanguageProgress,
+  syncLanguageProgressOnLogin,
+  persistLanguageProgress,
+} from '../lib/rpgHeroSystem';
 
 export type { HebrewVocabItem };
 
@@ -1465,11 +1470,19 @@ export const HebrewVocabView: React.FC<HebrewVocabViewProps> = ({ isDarkMode, is
   const [isAnswered, setIsAnswered] = useState(false);
   const [lives, setLives] = useState(3);
   const [score, setScore] = useState(0);
-  const [highScore, setHighScore] = useState(0);
+  const [highScore, setHighScore] = useState<number>(() => readLocalLanguageProgress('hebrew', user?.uid).highScore);
   const [quizComplete, setQuizComplete] = useState(false);
 
-  // Persistence States
-  const [masteredIds, setMasteredIds] = useState<string[]>([]);
+  // Persistence States (hydrate immediately from local cache so hero bar never flashes 0%)
+  const [masteredIds, setMasteredIds] = useState<string[]>(() => readLocalLanguageProgress('hebrew', user?.uid).masteredIds);
+  const masteredIdsRef = useRef<string[]>(masteredIds);
+  const highScoreRef = useRef<number>(highScore);
+  useEffect(() => {
+    masteredIdsRef.current = masteredIds;
+  }, [masteredIds]);
+  useEffect(() => {
+    highScoreRef.current = highScore;
+  }, [highScore]);
   const [isPronouncing, setIsPronouncing] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
@@ -1672,48 +1685,53 @@ export const HebrewVocabView: React.FC<HebrewVocabViewProps> = ({ isDarkMode, is
   }, [speakHebrewAudioFallback]);
 
   useEffect(() => {
+    let cancelled = false;
     const loadProgress = async () => {
-      if (user) {
-        try {
-          const docRef = doc(db, 'users', user.uid, 'progress', 'hebrew');
-          const docSnap = await getDoc(docRef);
-          if (docSnap.exists()) {
-            const data = docSnap.data();
-            setMasteredIds(data.masteredIds || []);
-            setHighScore(data.highScore || 0);
-          }
-        } catch (e) {
-          console.error(e);
+      if (user?.uid) {
+        // Hydrate immediately from per-user local cache first, then union-merge with Firestore
+        const localCached = readLocalLanguageProgress('hebrew', user.uid);
+        if (!cancelled && (localCached.masteredIds.length > masteredIdsRef.current.length || localCached.highScore > highScoreRef.current)) {
+          const preMerged = Array.from(new Set([...masteredIdsRef.current, ...localCached.masteredIds]));
+          const preScore = Math.max(highScoreRef.current, localCached.highScore);
+          masteredIdsRef.current = preMerged;
+          highScoreRef.current = preScore;
+          setMasteredIds(preMerged);
+          setHighScore(preScore);
+        }
+        const synced = await syncLanguageProgressOnLogin('hebrew', user.uid);
+        if (!cancelled) {
+          const finalMastered = Array.from(new Set([...masteredIdsRef.current, ...synced.masteredIds]));
+          const finalScore = Math.max(highScoreRef.current, synced.highScore);
+          masteredIdsRef.current = finalMastered;
+          highScoreRef.current = finalScore;
+          setMasteredIds(finalMastered);
+          setHighScore(finalScore);
         }
       } else {
-        const localMastered = localStorage.getItem('wf_hebrew_mastered');
-        const localHighScore = localStorage.getItem('wf_hebrew_highscore');
-        if (localMastered) setMasteredIds(JSON.parse(localMastered));
-        if (localHighScore) setHighScore(parseInt(localHighScore, 10));
+        const local = readLocalLanguageProgress('hebrew');
+        if (!cancelled) {
+          masteredIdsRef.current = local.masteredIds;
+          highScoreRef.current = local.highScore;
+          setMasteredIds(local.masteredIds);
+          setHighScore(local.highScore);
+        }
       }
     };
     loadProgress();
-  }, [user]);
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.uid]);
 
   const saveProgress = async (newMastered: string[], newHighScore: number) => {
-    setMasteredIds(newMastered);
-    if (newHighScore > highScore) setHighScore(newHighScore);
+    const deduped = Array.from(new Set(newMastered));
+    const nextHigh = Math.max(highScoreRef.current, newHighScore);
+    masteredIdsRef.current = deduped;
+    highScoreRef.current = nextHigh;
+    setMasteredIds(deduped);
+    setHighScore(nextHigh);
 
-    if (user) {
-      try {
-        const docRef = doc(db, 'users', user.uid, 'progress', 'hebrew');
-        await setDoc(docRef, {
-          masteredIds: newMastered,
-          highScore: Math.max(highScore, newHighScore),
-          lastUpdated: new Date().toISOString()
-        }, { merge: true });
-      } catch (e) {
-        console.error(e);
-      }
-    } else {
-      localStorage.setItem('wf_hebrew_mastered', JSON.stringify(newMastered));
-      localStorage.setItem('wf_hebrew_highscore', Math.max(highScore, newHighScore).toString());
-    }
+    await persistLanguageProgress('hebrew', deduped, nextHigh, user?.uid);
   };
 
   const fullVocabList = useMemo(() => {
@@ -1807,14 +1825,15 @@ export const HebrewVocabView: React.FC<HebrewVocabViewProps> = ({ isDarkMode, is
 
   const toggleMastered = (id: string, e?: React.MouseEvent) => {
     if (e) e.stopPropagation();
+    const current = masteredIdsRef.current;
     let updated: string[];
-    if (masteredIds.includes(id)) {
-      updated = masteredIds.filter(mid => mid !== id);
+    if (current.includes(id)) {
+      updated = current.filter(mid => mid !== id);
     } else {
-      updated = [...masteredIds, id];
+      updated = [...current, id];
       playSound('correct');
     }
-    saveProgress(updated, highScore);
+    saveProgress(updated, highScoreRef.current);
   };
 
   const generateQuizRound = () => {
@@ -4305,6 +4324,7 @@ export const HebrewVocabView: React.FC<HebrewVocabViewProps> = ({ isDarkMode, is
               initialMode={flashcardsInitialMode}
               onSwitchToQuiz={() => { setActiveTab('quiz'); generateQuizRound(); }}
               playerName={user?.displayName || user?.email?.split('@')[0] || undefined}
+              userId={user?.uid}
               customQuotes={customQuotes}
             />
           </motion.div>

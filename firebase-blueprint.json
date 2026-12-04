@@ -310,6 +310,30 @@
         "tier": { "type": "string", "enum": ["monthly", "lifetime"] }
       },
       "required": ["active", "tier"]
+    },
+    "LanguageProgress": {
+      "title": "LanguageProgress",
+      "description": "Stores mastered vocabulary IDs, high score, and derived RPG hero level per language (hebrew / chinese)",
+      "type": "object",
+      "properties": {
+        "masteredIds": { "type": "array", "items": { "type": "string" } },
+        "highScore": { "type": "number" },
+        "heroLevel": { "type": "number" },
+        "learnedCount": { "type": "number" },
+        "lastUpdated": { "type": "string", "format": "date-time" }
+      },
+      "required": ["masteredIds", "highScore", "lastUpdated"]
+    },
+    "RpgHeroProfile": {
+      "title": "RpgHeroProfile",
+      "description": "Stores the player's selected Diablo-style RPG hero class and PvP battle tag across sessions and devices",
+      "type": "object",
+      "properties": {
+        "heroClass": { "type": "string", "enum": ["wizard", "paladin", "barbarian", "archer"] },
+        "battleTag": { "type": "string", "maxLength": 32 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["heroClass", "battleTag", "updatedAt"]
     }
   },
   "firestore": {
@@ -324,6 +348,10 @@
     "/users/{userId}": {
       "schema": "UserProfile",
       "description": "User profile collection"
+    },
+    "/users/{userId}/progress/{progressId}": {
+      "schema": "LanguageProgress",
+      "description": "User language mastery progress (hebrew, chinese) and RPG hero profile (rpg_hero)"
     },
     "/public_profiles/{userId}": {
       "schema": "PublicProfile",

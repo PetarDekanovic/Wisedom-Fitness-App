@@ -90,6 +90,35 @@ service cloud.firestore {
              data.role in ['user', 'admin'];
     }
 
+    function isValidProgressId(progressId) {
+      return progressId is string && progressId in ['hebrew', 'chinese', 'rpg_hero'];
+    }
+
+    function isValidLanguageProgress(data) {
+      return data.keys().hasAll(['masteredIds', 'highScore', 'lastUpdated']) &&
+             data.keys().hasOnly(['masteredIds', 'highScore', 'heroLevel', 'learnedCount', 'lastUpdated']) &&
+             data.masteredIds is list &&
+             data.masteredIds.size() <= 5000 &&
+             (data.masteredIds.size() == 0 || data.masteredIds[0] is string) &&
+             data.highScore is number && data.highScore >= 0 && data.highScore <= 10000000 &&
+             (!('heroLevel' in data) || (data.heroLevel is number && data.heroLevel >= 1 && data.heroLevel <= 1000)) &&
+             (!('learnedCount' in data) || (data.learnedCount is number && data.learnedCount >= 0 && data.learnedCount <= 5000)) &&
+             data.lastUpdated is string && data.lastUpdated.size() > 0 && data.lastUpdated.size() <= 64;
+    }
+
+    function isValidRpgHeroProfile(data) {
+      return data.keys().hasAll(['heroClass', 'battleTag', 'updatedAt']) &&
+             data.keys().hasOnly(['heroClass', 'battleTag', 'updatedAt']) &&
+             data.heroClass is string && data.heroClass in ['wizard', 'paladin', 'barbarian', 'archer'] &&
+             data.battleTag is string && data.battleTag.size() >= 1 && data.battleTag.size() <= 32 &&
+             data.updatedAt is string && data.updatedAt.size() > 0 && data.updatedAt.size() <= 64;
+    }
+
+    function isValidUserProgress(progressId, data) {
+      return (progressId in ['hebrew', 'chinese'] && isValidLanguageProgress(data)) ||
+             (progressId == 'rpg_hero' && isValidRpgHeroProfile(data));
+    }
+
     function isValidWorkout(data) {
       return data.keys().hasAll(['userId', 'name', 'date', 'exercises']) &&
              data.userId == request.auth.uid &&
@@ -304,6 +333,12 @@ service cloud.firestore {
       allow read: if isOwner(userId) || isAdmin();
       allow create: if isOwner(userId) && isValidUser(request.resource.data) && (request.resource.data.role == 'user' || isAdmin());
       allow update: if isOwner(userId) && isValidUser(request.resource.data) && (request.resource.data.role == resource.data.role || isAdmin());
+
+      match /progress/{progressId} {
+        allow read: if isOwner(userId) || isAdmin();
+        allow create, update: if isOwner(userId) && isValidProgressId(progressId) && isValidUserProgress(progressId, request.resource.data);
+        allow delete: if isOwner(userId) || isAdmin();
+      }
     }
     
     match /articles/{articleId} {
