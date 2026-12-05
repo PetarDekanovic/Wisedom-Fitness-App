@@ -326,7 +326,7 @@
     },
     "RpgHeroProfile": {
       "title": "RpgHeroProfile",
-      "description": "Stores the player's selected Diablo-style RPG hero class and PvP battle tag across sessions and devices",
+      "description": "Stores the player's selected Starfleet bridge officer class and callsign across sessions and devices",
       "type": "object",
       "properties": {
         "heroClass": { "type": "string", "enum": ["wizard", "paladin", "barbarian", "archer"] },
@@ -334,6 +334,24 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["heroClass", "battleTag", "updatedAt"]
+    },
+    "SpaceOdysseyProgress": {
+      "title": "SpaceOdysseyProgress",
+      "description": "Stores the player's Space Odyssey Chinese spaceship bridge campaign level, ship telemetry, score, and mastered Chinese cockpit commands",
+      "type": "object",
+      "properties": {
+        "currentLevel": { "type": "number" },
+        "highestLevelUnlocked": { "type": "number" },
+        "completedMissionIds": { "type": "array", "items": { "type": "string" } },
+        "hull": { "type": "number" },
+        "energy": { "type": "number" },
+        "oxygen": { "type": "number" },
+        "score": { "type": "number" },
+        "masteredCommandIds": { "type": "array", "items": { "type": "string" } },
+        "readTransmissionIds": { "type": "array", "items": { "type": "string" } },
+        "lastUpdated": { "type": "string", "format": "date-time" }
+      },
+      "required": ["currentLevel", "highestLevelUnlocked", "completedMissionIds", "hull", "energy", "oxygen", "score", "masteredCommandIds", "readTransmissionIds", "lastUpdated"]
     }
   },
   "firestore": {
@@ -351,7 +369,7 @@
     },
     "/users/{userId}/progress/{progressId}": {
       "schema": "LanguageProgress",
-      "description": "User language mastery progress (hebrew, chinese) and RPG hero profile (rpg_hero)"
+      "description": "User language mastery progress (hebrew, chinese), Starfleet officer profile (rpg_hero), and Space Odyssey campaign progress (space_odyssey)"
     },
     "/public_profiles/{userId}": {
       "schema": "PublicProfile",

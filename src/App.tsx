@@ -92,6 +92,7 @@ import {
   Image,
   Save,
   Wallet,
+  Rocket,
 } from 'lucide-react';
 import { 
   LineChart, 
@@ -149,6 +150,7 @@ import { SocialSanctuary } from './components/SocialSanctuary';
 import { DigestQuoteCard } from './components/DigestQuoteCard';
 import { ExternalQuoteSources } from './components/ExternalQuoteSources';
 import WiseFitPlusPaywall from './components/WiseFitPlusPaywall';
+import { SpaceOdysseyGame } from './components/SpaceOdysseyGame';
 
 const uploadBase64ToStorage = async (base64Data: string, filename: string, folder: string): Promise<string> => {
   try {
@@ -677,7 +679,7 @@ const MOCK_WORKOUTS: Workout[] = [
   }
 ];
 
-type View = 'dashboard' | 'plan' | 'workouts' | 'progress' | 'profile' | 'chat' | 'library' | 'yoga' | 'quiz' | 'psychologist' | 'social' | 'chinese' | 'hebrew';
+type View = 'dashboard' | 'plan' | 'workouts' | 'progress' | 'profile' | 'chat' | 'library' | 'yoga' | 'quiz' | 'odyssey' | 'psychologist' | 'social' | 'chinese' | 'hebrew';
 
 // Video Utils
 const extractYoutubeId = (url: string) => {
@@ -6288,6 +6290,7 @@ Keep your response structured, insightful, clear, and grounded in psychological 
       {/* Main Content */}
       <main className={cn(
         "relative z-10 pb-24 px-4 sm:px-6 md:px-8 pt-6 mx-auto transition-all duration-300",
+        activeView === 'odyssey' ? "max-w-[1440px] px-2 sm:px-4 md:px-6 pt-3" :
         activeView === 'chinese' || activeView === 'hebrew' ? "max-w-7xl" : 
         activeView === 'social' || activeView === 'library' || activeView === 'yoga' || activeView === 'quiz' ? "max-w-5xl" : 
         activeView === 'workouts' ? "max-w-3xl" : "max-w-xl md:max-w-2xl"
@@ -8783,6 +8786,23 @@ Keep your response structured, insightful, clear, and grounded in psychological 
             </motion.div>
           )}
 
+          {activeView === 'odyssey' && (
+            <motion.div
+              key="odyssey"
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -10 }}
+              transition={{ duration: 0.22 }}
+              className="w-full"
+            >
+              <SpaceOdysseyGame
+                user={user}
+                isDarkMode={isDarkMode}
+                onNavigateQuiz={() => setActiveView('quiz')}
+              />
+            </motion.div>
+          )}
+
           {activeView === 'profile' && (
             <motion.div
               key="profile"
@@ -10783,6 +10803,14 @@ Keep your response structured, insightful, clear, and grounded in psychological 
             onClick={() => setActiveView('quiz')}
             icon={<Brain className="w-[17px] h-[17px] sm:w-5 sm:h-5" />}
             label="Quiz"
+            isDarkMode={isDarkMode}
+            isGirlyMode={isGirlyMode}
+          />
+          <NavButton 
+            active={activeView === 'odyssey'} 
+            onClick={() => setActiveView('odyssey')}
+            icon={<Rocket className="w-[17px] h-[17px] sm:w-5 sm:h-5" />}
+            label="Odyssey"
             isDarkMode={isDarkMode}
             isGirlyMode={isGirlyMode}
           />

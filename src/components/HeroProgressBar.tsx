@@ -110,7 +110,7 @@ export const HeroProgressBar: React.FC<HeroProgressBarProps> = ({
             >
               <span className="flex items-center gap-2">
                 <Crown className="h-4 w-4 text-amber-400" />
-                NOVI NIVO DOSTIGNUT! {hero.nameSr.toUpperCase()} — NIVO {levelUpBanner}
+                UNAPREĐENJE ČINA! {hero.nameSr.toUpperCase()} — NIVO {levelUpBanner} ({levelInfo.tierTitleSr})
               </span>
               <Sparkles className="h-4 w-4 text-amber-400" />
             </motion.div>
@@ -118,12 +118,12 @@ export const HeroProgressBar: React.FC<HeroProgressBarProps> = ({
         </AnimatePresence>
 
         <div className="relative z-10 flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-          {/* Left: Hero Portrait + Class & Level Info */}
+          {/* Left: Starfleet Officer Portrait + Division & Rank Info */}
           <div className="flex items-center gap-3.5 sm:gap-4">
             <button
               type="button"
               onClick={() => setIsSelectorOpen(true)}
-              title="Promeni klasu heroja"
+              title="Promeni oficira posade"
               className={cn(
                 'group relative h-16 w-16 sm:h-[72px] sm:w-[72px] shrink-0 overflow-hidden rounded-2xl border-2 bg-zinc-900 transition-transform hover:scale-105 cursor-pointer',
                 hero.ringClass
@@ -151,21 +151,16 @@ export const HeroProgressBar: React.FC<HeroProgressBarProps> = ({
                   {battleTag}
                 </span>
                 <span className={cn('text-xs font-bold', hero.badgeTextClass)}>
-                  · {hero.nameSr} ({hero.nameEn})
+                  · {hero.nameSr} ({hero.nameZh})
                 </span>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2 text-[11px] font-bold">
-                <span
-                  className={cn(
-                    'inline-flex items-center gap-1 rounded-md border px-2 py-0.5 uppercase tracking-wider',
-                    hero.badgeBgClass,
-                    hero.badgeTextClass
-                  )}
-                >
+              <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold">
+                <span className={cn('inline-flex items-center gap-1 font-mono uppercase tracking-wider', hero.badgeTextClass)}>
                   <Shield className="h-3 w-3" />
                   Nivo {levelInfo.level} · {levelInfo.tierTitleSr}
                 </span>
+                <span className="opacity-40" aria-hidden="true">·</span>
                 <span className={cn('tabular-nums', isDarkMode ? 'text-zinc-400' : 'text-zinc-600')}>
                   {language === 'chinese' ? 'Kineski Fond' : 'Hebrejski Fond'}
                 </span>
@@ -179,14 +174,14 @@ export const HeroProgressBar: React.FC<HeroProgressBarProps> = ({
               type="button"
               onClick={() => setIsSelectorOpen(true)}
               className={cn(
-                'inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold transition-all cursor-pointer',
+                'inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold transition-all cursor-pointer whitespace-nowrap',
                 isDarkMode
                   ? 'border-white/15 bg-white/5 text-zinc-200 hover:bg-white/10'
                   : 'border-zinc-300 bg-white text-zinc-800 hover:bg-zinc-100'
               )}
             >
               <UserCheck className="h-3.5 w-3.5" />
-              <span>Heroj / Klasa</span>
+              <span>Oficir / Divizija</span>
               <ChevronRight className="h-3.5 w-3.5 opacity-60" />
             </button>
 
@@ -195,7 +190,7 @@ export const HeroProgressBar: React.FC<HeroProgressBarProps> = ({
                 type="button"
                 onClick={onOpenPvpArena}
                 className={cn(
-                  'inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-black uppercase tracking-wider transition-all cursor-pointer shadow-md',
+                  'inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-black uppercase tracking-wider transition-all cursor-pointer shadow-md whitespace-nowrap',
                   'border-amber-400/40 bg-gradient-to-r from-amber-600 via-orange-600 to-red-600 text-white hover:brightness-110'
                 )}
               >
@@ -234,7 +229,7 @@ export const HeroProgressBar: React.FC<HeroProgressBarProps> = ({
             </div>
           </div>
 
-          {/* RPG XP Track */}
+          {/* Officer Rank Progress Track */}
           <div
             className={cn(
               'relative h-3.5 w-full overflow-hidden rounded-full border p-0.5',
@@ -263,7 +258,7 @@ export const HeroProgressBar: React.FC<HeroProgressBarProps> = ({
         </div>
       </div>
 
-      {/* Diablo 3-Inspired Character Class Selection Modal */}
+      {/* Starfleet Crew Officer Selection Modal */}
       <AnimatePresence>
         {isSelectorOpen && (
           <motion.div
@@ -281,21 +276,21 @@ export const HeroProgressBar: React.FC<HeroProgressBarProps> = ({
               className={cn(
                 'relative w-full max-w-4xl rounded-3xl border p-5 sm:p-7 shadow-2xl my-auto max-h-[92vh] overflow-y-auto',
                 isDarkMode
-                  ? 'border-amber-500/25 bg-gradient-to-b from-zinc-900 via-zinc-950 to-black text-white'
+                  ? 'border-sky-500/25 bg-gradient-to-b from-slate-900 via-zinc-950 to-black text-white'
                   : 'border-zinc-300 bg-white text-zinc-900'
               )}
             >
               {/* Modal Header */}
               <div className="flex items-start justify-between gap-4 pb-5 border-b border-white/10">
                 <div>
-                  <p className="text-[11px] font-black uppercase tracking-[0.2em] text-amber-400">
-                    Izazov Znanja · Izbor Klase Heroja
+                  <p className="text-xs font-semibold tracking-wide text-sky-400">
+                    Zvezdana Flota · Izbor Oficira Posade
                   </p>
                   <h3 className="mt-1 text-xl sm:text-2xl font-black tracking-tight">
-                    Izaberi Svog Ratnika Znanja
+                    Izaberi Svog Oficira Zvezdanog Broda
                   </h3>
                   <p className={cn('mt-1 text-xs sm:text-sm', isDarkMode ? 'text-zinc-400' : 'text-zinc-600')}>
-                    Više naučenih reči = viši nivo heroja. Tvoja klasa i nivo te predstavljaju u PvP duelima.
+                    Više naučenih reči = viši čin oficira. Tvoj oficir te predstavlja u PvP duelima i na komandnom mostu Space Odyssey misije.
                   </p>
                 </div>
 
@@ -313,11 +308,11 @@ export const HeroProgressBar: React.FC<HeroProgressBarProps> = ({
                 </button>
               </div>
 
-              {/* Battle Tag Row */}
+              {/* Officer Callsign Row */}
               <div className="mt-5 flex flex-col sm:flex-row sm:items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.03] p-3.5">
                 <div className="flex-1">
-                  <label className="block text-[10px] font-black uppercase tracking-widest text-zinc-400 mb-1">
-                    Ime Heroja u PvP Areni
+                  <label className="block text-[11px] font-semibold tracking-wide text-zinc-400 mb-1">
+                    Pozivni Znak Oficira (Callsign)
                   </label>
                   <input
                     type="text"
@@ -328,28 +323,28 @@ export const HeroProgressBar: React.FC<HeroProgressBarProps> = ({
                     onKeyDown={(e) => {
                       if (e.key === 'Enter') handleSaveTag();
                     }}
-                    placeholder="Unesi ime heroja..."
+                    placeholder="Unesi ime oficira..."
                     className={cn(
                       'w-full rounded-xl border px-3 py-2 text-sm font-bold outline-none transition-colors',
                       isDarkMode
-                        ? 'border-white/15 bg-black/60 text-white focus:border-amber-400'
-                        : 'border-zinc-300 bg-white text-zinc-900 focus:border-amber-500'
+                        ? 'border-white/15 bg-black/60 text-white focus:border-sky-400'
+                        : 'border-zinc-300 bg-white text-zinc-900 focus:border-sky-500'
                     )}
                   />
                 </div>
                 <div className="flex items-center gap-3 sm:pt-4">
                   <div className="text-right">
-                    <div className="text-[10px] font-black uppercase tracking-widest text-zinc-400">
-                      Trenutni Nivo
+                    <div className="text-[11px] font-semibold text-zinc-400">
+                      Trenutni Čin
                     </div>
                     <div className="font-mono text-lg font-black text-amber-400 tabular-nums">
-                      Nivo {levelInfo.level} · {learnedCount} reči
+                      Nivo {levelInfo.level} · {levelInfo.tierTitleSr} ({learnedCount} reči)
                     </div>
                   </div>
                 </div>
               </div>
 
-              {/* 4 Diablo-Style Character Class Cards */}
+              {/* 4 Starfleet Officer Cards */}
               <div className="mt-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 {HERO_CLASS_LIST.map((cls) => {
                   const isSelected = cls.id === heroClassId;
@@ -360,7 +355,7 @@ export const HeroProgressBar: React.FC<HeroProgressBarProps> = ({
                       onClick={() => {
                         onSelectHeroClass(cls.id);
                         handleSaveTag();
-                        playRpgSfx('match');
+                        playRpgSfx('console');
                       }}
                       className={cn(
                         'group relative flex flex-col overflow-hidden rounded-2xl border text-left transition-all cursor-pointer',
@@ -378,15 +373,15 @@ export const HeroProgressBar: React.FC<HeroProgressBarProps> = ({
                           alt={cls.nameEn}
                           referrerPolicy="no-referrer"
                           className={cn(
-                            'h-full w-full object-cover object-top transition-transform duration-500 group-hover:scale-110',
+                            'h-full w-full object-cover object-top transition-transform duration-500 group-hover:scale-105',
                             cls.portraitScaleClass
                           )}
                         />
-                        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black via-black/25 to-transparent" />
+                        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/90 via-black/30 to-transparent" />
 
                         {/* Level Crest */}
                         <div className="absolute top-2.5 left-2.5 rounded-lg border border-white/20 bg-black/75 px-2 py-0.5 font-mono text-[10px] font-black text-amber-300 backdrop-blur-sm tabular-nums">
-                          LV.{levelInfo.level}
+                          LV.{levelInfo.level} · {cls.nameZh}
                         </div>
 
                         {isSelected && (
@@ -396,7 +391,7 @@ export const HeroProgressBar: React.FC<HeroProgressBarProps> = ({
                         )}
 
                         <div className="absolute bottom-2.5 inset-x-3">
-                          <div className="text-[10px] font-black uppercase tracking-widest text-zinc-300">
+                          <div className="text-[11px] font-semibold text-zinc-300">
                             {cls.nameEn}
                           </div>
                           <div className="text-lg font-black text-white leading-tight">
@@ -405,14 +400,17 @@ export const HeroProgressBar: React.FC<HeroProgressBarProps> = ({
                         </div>
                       </div>
 
-                      {/* Class Details */}
+                      {/* Division & Bridge Perk Details */}
                       <div className={cn('flex flex-1 flex-col justify-between p-3.5 space-y-2', isDarkMode ? 'bg-zinc-950/90' : 'bg-white')}>
-                        <div>
-                          <div className={cn('text-[11px] font-black uppercase tracking-wider', cls.badgeTextClass)}>
+                        <div className="space-y-1.5">
+                          <div className={cn('text-[11px] font-bold', cls.badgeTextClass)}>
                             {cls.archetypeSr}
                           </div>
-                          <p className={cn('mt-1 text-xs leading-relaxed', isDarkMode ? 'text-zinc-400' : 'text-zinc-600')}>
+                          <p className={cn('text-xs leading-relaxed', isDarkMode ? 'text-zinc-400' : 'text-zinc-600')}>
                             “{cls.mottoSr}”
+                          </p>
+                          <p className={cn('text-[11px] leading-snug pt-1 border-t border-white/10', isDarkMode ? 'text-zinc-300' : 'text-zinc-700')}>
+                            {cls.bridgePerkSr}
                           </p>
                         </div>
 
@@ -424,9 +422,9 @@ export const HeroProgressBar: React.FC<HeroProgressBarProps> = ({
                               style={{ width: `${Math.max(8, levelInfo.levelProgressPct)}%` }}
                             />
                           </div>
-                          <div className="mt-1.5 flex items-center justify-between text-[10px] font-bold">
-                            <span className={isSelected ? 'text-emerald-400 font-black' : 'text-zinc-400'}>
-                              {isSelected ? 'AKTIVAN HEROJ' : 'IZABERI KLASU'}
+                          <div className="mt-1.5 flex items-center justify-between text-[11px] font-semibold">
+                            <span className={isSelected ? 'text-emerald-400 font-bold' : 'text-zinc-400'}>
+                              {isSelected ? 'Aktivan Oficir' : 'Izaberi Oficira'}
                             </span>
                             <span className="font-mono text-zinc-500 tabular-nums">
                               {levelInfo.levelProgressPct}%
@@ -447,9 +445,9 @@ export const HeroProgressBar: React.FC<HeroProgressBarProps> = ({
                     handleSaveTag();
                     setIsSelectorOpen(false);
                   }}
-                  className="rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 px-5 py-2.5 text-xs font-black uppercase tracking-wider text-black shadow-lg hover:brightness-110 cursor-pointer"
+                  className="rounded-xl bg-sky-500 hover:bg-sky-400 px-5 py-2.5 text-xs font-bold text-slate-950 shadow-lg transition-colors cursor-pointer whitespace-nowrap"
                 >
-                  Potvrdi Heroja
+                  Potvrdi Oficira
                 </button>
               </div>
             </motion.div>

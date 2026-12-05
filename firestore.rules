@@ -91,7 +91,7 @@ service cloud.firestore {
     }
 
     function isValidProgressId(progressId) {
-      return progressId is string && progressId in ['hebrew', 'chinese', 'rpg_hero'];
+      return progressId is string && progressId in ['hebrew', 'chinese', 'rpg_hero', 'space_odyssey'];
     }
 
     function isValidLanguageProgress(data) {
@@ -114,9 +114,28 @@ service cloud.firestore {
              data.updatedAt is string && data.updatedAt.size() > 0 && data.updatedAt.size() <= 64;
     }
 
+    function isValidSpaceOdysseyProgress(data) {
+      return data.keys().hasAll(['currentLevel', 'highestLevelUnlocked', 'completedMissionIds', 'hull', 'energy', 'oxygen', 'score', 'masteredCommandIds', 'readTransmissionIds', 'lastUpdated']) &&
+             data.keys().hasOnly(['currentLevel', 'highestLevelUnlocked', 'completedMissionIds', 'hull', 'energy', 'oxygen', 'score', 'masteredCommandIds', 'readTransmissionIds', 'lastUpdated']) &&
+             data.currentLevel is number && data.currentLevel >= 1 && data.currentLevel <= 99 &&
+             data.highestLevelUnlocked is number && data.highestLevelUnlocked >= 1 && data.highestLevelUnlocked <= 99 &&
+             data.completedMissionIds is list && data.completedMissionIds.size() <= 200 &&
+             (data.completedMissionIds.size() == 0 || data.completedMissionIds[0] is string) &&
+             data.hull is number && data.hull >= 0 && data.hull <= 100 &&
+             data.energy is number && data.energy >= 0 && data.energy <= 100 &&
+             data.oxygen is number && data.oxygen >= 0 && data.oxygen <= 100 &&
+             data.score is number && data.score >= 0 && data.score <= 10000000 &&
+             data.masteredCommandIds is list && data.masteredCommandIds.size() <= 500 &&
+             (data.masteredCommandIds.size() == 0 || data.masteredCommandIds[0] is string) &&
+             data.readTransmissionIds is list && data.readTransmissionIds.size() <= 200 &&
+             (data.readTransmissionIds.size() == 0 || data.readTransmissionIds[0] is string) &&
+             data.lastUpdated is string && data.lastUpdated.size() > 0 && data.lastUpdated.size() <= 64;
+    }
+
     function isValidUserProgress(progressId, data) {
       return (progressId in ['hebrew', 'chinese'] && isValidLanguageProgress(data)) ||
-             (progressId == 'rpg_hero' && isValidRpgHeroProfile(data));
+             (progressId == 'rpg_hero' && isValidRpgHeroProfile(data)) ||
+             (progressId == 'space_odyssey' && isValidSpaceOdysseyProgress(data));
     }
 
     function isValidWorkout(data) {

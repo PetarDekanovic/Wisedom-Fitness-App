@@ -1,18 +1,24 @@
 import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { auth, db } from '../firebase';
-import wizardPortrait from '../assets/images/hero_class_wizard_1796325841442.jpg';
-import paladinPortrait from '../assets/images/hero_class_paladin_1796325840898.jpg';
-import barbarianPortrait from '../assets/images/hero_class_barbarian_1796325842797.jpg';
-import archerPortrait from '../assets/images/hero_class_archer_1796325844812.jpg';
+import captainPortrait from '../assets/images/starfleet_captain_1796501196306.jpg';
+import sciencePortrait from '../assets/images/starfleet_science_1796501196845.jpg';
+import tacticalPortrait from '../assets/images/starfleet_tactical_1796501197631.jpg';
+import engineerPortrait from '../assets/images/starfleet_engineer_1796501199844.jpg';
 
+// Preserve internal keys so existing Firestore profiles and PvP rooms remain 100% compatible
 export type HeroClassId = 'wizard' | 'paladin' | 'barbarian' | 'archer';
 
 export interface HeroClassMeta {
   id: HeroClassId;
   nameEn: string;
   nameSr: string;
+  nameZh: string;
+  pinyinZh: string;
+  divisionEn: string;
   archetypeSr: string;
   mottoSr: string;
+  bridgePerkEn: string;
+  bridgePerkSr: string;
   portrait: string;
   /** Subtle scale to keep framing edge-to-edge */
   portraitScaleClass: string;
@@ -26,61 +32,81 @@ export interface HeroClassMeta {
 }
 
 export const HERO_CLASSES: Record<HeroClassId, HeroClassMeta> = {
-  wizard: {
-    id: 'wizard',
-    nameEn: 'Wizard',
-    nameSr: 'Čarobnjak',
-    archetypeSr: 'Majstor Arkane Memorije',
-    mottoSr: 'Znanje je najmoćnija čarolija uma.',
-    portrait: wizardPortrait,
-    portraitScaleClass: 'scale-[1.03]',
-    accentHex: '#6366f1',
-    barGradientClass: 'from-indigo-500 via-violet-500 to-sky-400',
-    ringClass: 'ring-indigo-500/70 border-indigo-400/70',
-    badgeBgClass: 'bg-indigo-500/15 border-indigo-500/35',
-    badgeTextClass: 'text-indigo-400',
-    cardGlowClass: 'shadow-[0_0_24px_rgba(99,102,241,0.22)]',
-    selectedCardClass: 'border-indigo-400 bg-indigo-500/20 ring-2 ring-indigo-400/50',
-  },
   paladin: {
     id: 'paladin',
-    nameEn: 'Paladin',
-    nameSr: 'Paladin',
-    archetypeSr: 'Čuvar Discipline i Svetla',
-    mottoSr: 'Postojanost svakog dana kuje nepobediv duh.',
-    portrait: paladinPortrait,
-    portraitScaleClass: 'scale-[1.15]',
+    nameEn: 'Command Captain',
+    nameSr: 'Kapetan Komande',
+    nameZh: '舰长',
+    pinyinZh: 'Jiànzhǎng',
+    divisionEn: 'Command Division · Gold',
+    archetypeSr: 'Komandant Zvezdanog Broda',
+    mottoSr: 'Smirena komanda i disciplina vode brod kroz svaku nepoznanicu.',
+    bridgePerkEn: '+10% mission command score & diplomatic HQ options',
+    bridgePerkSr: '+10% poena za komandne odluke i diplomatske poruke',
+    portrait: captainPortrait,
+    portraitScaleClass: 'scale-[1.03]',
     accentHex: '#f59e0b',
     barGradientClass: 'from-amber-500 via-yellow-400 to-orange-400',
     ringClass: 'ring-amber-400/70 border-amber-400/70',
     badgeBgClass: 'bg-amber-500/15 border-amber-500/35',
     badgeTextClass: 'text-amber-400',
-    cardGlowClass: 'shadow-[0_0_24px_rgba(245,158,11,0.22)]',
+    cardGlowClass: 'shadow-[0_0_24px_rgba(245,158,11,0.20)]',
     selectedCardClass: 'border-amber-400 bg-amber-500/20 ring-2 ring-amber-400/50',
+  },
+  wizard: {
+    id: 'wizard',
+    nameEn: 'Science Officer',
+    nameSr: 'Oficir za Nauku',
+    nameZh: '科学官',
+    pinyinZh: 'Kēxuéguān',
+    divisionEn: 'Sciences Division · Cobalt',
+    archetypeSr: 'Analitičar Astrometrije i Jezika',
+    mottoSr: 'Logika, radoznalost i znanje jezika otključavaju duboki svemir.',
+    bridgePerkEn: 'Free PAL linguistic scan hint once per mission sector',
+    bridgePerkSr: 'Besplatan PAL lingvistički skener u svakom sektoru',
+    portrait: sciencePortrait,
+    portraitScaleClass: 'scale-[1.03]',
+    accentHex: '#0ea5e9',
+    barGradientClass: 'from-sky-500 via-cyan-400 to-blue-400',
+    ringClass: 'ring-sky-400/70 border-sky-400/70',
+    badgeBgClass: 'bg-sky-500/15 border-sky-500/35',
+    badgeTextClass: 'text-sky-400',
+    cardGlowClass: 'shadow-[0_0_24px_rgba(14,165,233,0.22)]',
+    selectedCardClass: 'border-sky-400 bg-sky-500/20 ring-2 ring-sky-400/50',
   },
   barbarian: {
     id: 'barbarian',
-    nameEn: 'Barbarian Warrior',
-    nameSr: 'Varvarin Ratnik',
-    archetypeSr: 'Nezaustavljivi Borac Fokusa',
-    mottoSr: 'Brzina, snaga i čelična volja u svakom duelu.',
-    portrait: barbarianPortrait,
+    nameEn: 'Tactical Officer',
+    nameSr: 'Taktički Oficir',
+    nameZh: '战术官',
+    pinyinZh: 'Zhànshùguān',
+    divisionEn: 'Tactical Division · Crimson',
+    archetypeSr: 'Štit Mosta i Brza Reakcija',
+    mottoSr: 'Brzina, budnost i odlučna reakcija štite posadu u svakom duelu.',
+    bridgePerkEn: 'Reduced hull damage (-35%) on misread dashboard alerts',
+    bridgePerkSr: 'Smanjeno oštećenje trupa (-35%) pri pogrešnoj komandi',
+    portrait: tacticalPortrait,
     portraitScaleClass: 'scale-[1.03]',
     accentHex: '#ef4444',
-    barGradientClass: 'from-red-600 via-orange-500 to-amber-400',
+    barGradientClass: 'from-red-600 via-rose-500 to-amber-500',
     ringClass: 'ring-red-500/70 border-red-400/70',
     badgeBgClass: 'bg-red-500/15 border-red-500/35',
     badgeTextClass: 'text-red-400',
-    cardGlowClass: 'shadow-[0_0_24px_rgba(239,68,68,0.24)]',
+    cardGlowClass: 'shadow-[0_0_24px_rgba(239,68,68,0.22)]',
     selectedCardClass: 'border-red-400 bg-red-500/20 ring-2 ring-red-400/50',
   },
   archer: {
     id: 'archer',
-    nameEn: 'Archer',
-    nameSr: 'Strelac',
-    archetypeSr: 'Lovac Preciznog Znanja',
-    mottoSr: 'Jedna reč, jedan hitac — bez promašaja.',
-    portrait: archerPortrait,
+    nameEn: 'Chief Engineer',
+    nameSr: 'Glavni Inženjer',
+    nameZh: '轮机长',
+    pinyinZh: 'Lúnjīzhǎng',
+    divisionEn: 'Engineering Division · Teal',
+    archetypeSr: 'Majstor Vorp Jezgra i Navigacije',
+    mottoSr: 'Preciznost i miran fokus održavaju svaku misiju na pravom kursu.',
+    bridgePerkEn: 'Bonus +6% Energy & Oxygen recovery after each sector jump',
+    bridgePerkSr: 'Bonus +6% obnove energije i kiseonika posle svakog sektora',
+    portrait: engineerPortrait,
     portraitScaleClass: 'scale-[1.03]',
     accentHex: '#10b981',
     barGradientClass: 'from-emerald-500 via-teal-400 to-cyan-400',
@@ -93,16 +119,17 @@ export const HERO_CLASSES: Record<HeroClassId, HeroClassMeta> = {
 };
 
 export const HERO_CLASS_LIST: HeroClassMeta[] = [
-  HERO_CLASSES.wizard,
   HERO_CLASSES.paladin,
+  HERO_CLASSES.wizard,
   HERO_CLASSES.barbarian,
   HERO_CLASSES.archer,
 ];
 
 export interface HeroLevelInfo {
   level: number;
-  tierTitleEn: 'Seeker' | 'Student' | 'Scholar' | 'Champion' | 'Sage';
+  tierTitleEn: 'Cadet' | 'Ensign' | 'Lieutenant' | 'Commander' | 'Admiral';
   tierTitleSr: string;
+  tierTitleZh: string;
   learnedWords: number;
   currentLevelStart: number;
   nextLevelTarget: number;
@@ -113,7 +140,7 @@ export interface HeroLevelInfo {
 }
 
 /**
- * Computes hero level strictly from learned words count.
+ * Computes Starfleet officer level strictly from learned words count.
  * Level 1: 0-4 words (needs 5 -> Lv 2)
  * Level 2: 5-11 words (needs 7 -> Lv 3)
  * Level 3: 12-20 words (needs 9 -> Lv 4)
@@ -132,26 +159,32 @@ export function calculateHeroLevel(learnedWordsRaw: number): HeroLevelInfo {
       const remainingToNextLevel = nextTarget - learnedWords;
       const levelProgressPct = Math.min(100, Math.max(0, Math.round((wordsInCurrentLevel / step) * 100)));
 
-      let tierTitleEn: HeroLevelInfo['tierTitleEn'] = 'Seeker';
-      let tierTitleSr = 'Tragač';
+      let tierTitleEn: HeroLevelInfo['tierTitleEn'] = 'Cadet';
+      let tierTitleSr = 'Kadet';
+      let tierTitleZh = '学员';
       if (level >= 25) {
-        tierTitleEn = 'Sage';
-        tierTitleSr = 'Mudrac';
+        tierTitleEn = 'Admiral';
+        tierTitleSr = 'Admiral';
+        tierTitleZh = '上将';
       } else if (level >= 15) {
-        tierTitleEn = 'Champion';
-        tierTitleSr = 'Šampion';
+        tierTitleEn = 'Commander';
+        tierTitleSr = 'Komandant';
+        tierTitleZh = '指挥官';
       } else if (level >= 8) {
-        tierTitleEn = 'Scholar';
-        tierTitleSr = 'Učenjak';
+        tierTitleEn = 'Lieutenant';
+        tierTitleSr = 'Poručnik';
+        tierTitleZh = '中尉';
       } else if (level >= 4) {
-        tierTitleEn = 'Student';
-        tierTitleSr = 'Učenik';
+        tierTitleEn = 'Ensign';
+        tierTitleSr = 'Zastavnik';
+        tierTitleZh = '少尉';
       }
 
       return {
         level,
         tierTitleEn,
         tierTitleSr,
+        tierTitleZh,
         learnedWords,
         currentLevelStart,
         nextLevelTarget: nextTarget,
@@ -169,6 +202,7 @@ export function calculateHeroLevel(learnedWordsRaw: number): HeroLevelInfo {
 const STORAGE_HERO_CLASS_KEY = 'wisefit_rpg_hero_class_v1';
 const STORAGE_BATTLE_TAG_KEY = 'wisefit_rpg_battle_tag_v1';
 const STORAGE_SFX_MUTED_KEY = 'wisefit_rpg_sfx_muted_v1';
+const STORAGE_ODYSSEY_PROGRESS_KEY = 'wisefit_space_odyssey_progress_v1';
 
 enum ProgressFirestoreOp {
   GET = 'get',
@@ -186,7 +220,7 @@ function logFirestoreProgressError(error: unknown, operationType: ProgressFirest
       emailVerified: auth.currentUser?.emailVerified ?? null,
     },
   };
-  console.error('[WiseFit Hero Sync] Firestore Error:', JSON.stringify(errInfo));
+  console.error('[WiseFit Starfleet Sync] Firestore Error:', JSON.stringify(errInfo));
 }
 
 export function getStoredHeroClass(userId?: string): HeroClassId {
@@ -228,7 +262,7 @@ export function getStoredBattleTag(fallbackName?: string, userId?: string): stri
   if (fallbackName && fallbackName.trim().length > 0) {
     return fallbackName.trim().slice(0, 20);
   }
-  return 'Seeker';
+  return 'Commander';
 }
 
 export function saveStoredBattleTag(tag: string, userId?: string): void {
@@ -263,7 +297,7 @@ export async function loadCloudHeroProfile(userId: string): Promise<CloudHeroPro
       : 'paladin';
     const battleTag = typeof data.battleTag === 'string' && data.battleTag.trim().length > 0
       ? data.battleTag.trim().slice(0, 20)
-      : 'Seeker';
+      : 'Commander';
     saveStoredHeroClass(heroClass, userId);
     saveStoredBattleTag(battleTag, userId);
     return {
@@ -282,7 +316,7 @@ export async function saveCloudHeroProfile(
   heroClass: HeroClassId,
   battleTag: string
 ): Promise<void> {
-  const cleanedTag = (battleTag || 'Seeker').trim().slice(0, 20) || 'Seeker';
+  const cleanedTag = (battleTag || 'Commander').trim().slice(0, 20) || 'Commander';
   saveStoredHeroClass(heroClass, userId);
   saveStoredBattleTag(cleanedTag, userId);
 
@@ -387,10 +421,8 @@ export async function syncLanguageProgressOnLogin(
     const mergedMastered = Array.from(new Set([...cloudMastered, ...local.masteredIds]));
     const mergedHighScore = Math.max(cloudHighScore, local.highScore);
 
-    // Always persist merged result locally so instant reload never flashes 0
     writeLocalLanguageProgress(language, mergedMastered, mergedHighScore, userId);
 
-    // If local had words or score not yet in cloud (or doc didn't exist yet), push merged state to Firestore immediately
     const needsCloudPush =
       !snap.exists() ||
       mergedMastered.length > cloudMastered.length ||
@@ -415,7 +447,6 @@ export async function syncLanguageProgressOnLogin(
     return { masteredIds: mergedMastered, highScore: mergedHighScore };
   } catch (error) {
     logFirestoreProgressError(error, ProgressFirestoreOp.GET, path);
-    // Fallback gracefully to local cache so progress is NEVER wiped on network/rule error
     return local;
   }
 }
@@ -429,7 +460,6 @@ export async function persistLanguageProgress(
   const deduped = Array.from(new Set(masteredIds.filter((id) => typeof id === 'string' && id.length > 0))).slice(0, 5000);
   const safeScore = Math.max(0, Math.floor(highScore || 0));
 
-  // ALWAYS write to localStorage first (both global and per-user) so progress is never lost even offline
   writeLocalLanguageProgress(language, deduped, safeScore, userId);
 
   if (!userId) return;
@@ -454,6 +484,148 @@ export async function persistLanguageProgress(
   }
 }
 
+// ============================================================================
+// Space Odyssey Mission Progress Persistence (Dual Local + Firestore)
+// ============================================================================
+
+export interface SpaceOdysseyProgress {
+  currentLevel: number;
+  highestLevelUnlocked: number;
+  completedMissionIds: string[];
+  hull: number;
+  energy: number;
+  oxygen: number;
+  score: number;
+  masteredCommandIds: string[];
+  readTransmissionIds: string[];
+  lastUpdated: string;
+}
+
+export const DEFAULT_ODYSSEY_PROGRESS: SpaceOdysseyProgress = {
+  currentLevel: 1,
+  highestLevelUnlocked: 1,
+  completedMissionIds: [],
+  hull: 100,
+  energy: 100,
+  oxygen: 100,
+  score: 0,
+  masteredCommandIds: [],
+  readTransmissionIds: [],
+  lastUpdated: new Date(0).toISOString(),
+};
+
+function sanitizeOdysseyProgress(raw: Partial<SpaceOdysseyProgress> | null | undefined): SpaceOdysseyProgress {
+  const clamp = (val: unknown, min: number, max: number, fallback: number) => {
+    const num = typeof val === 'number' && Number.isFinite(val) ? Math.floor(val) : fallback;
+    return Math.min(max, Math.max(min, num));
+  };
+  const cleanList = (arr: unknown, maxLen: number): string[] => {
+    if (!Array.isArray(arr)) return [];
+    return Array.from(new Set(arr.filter((x): x is string => typeof x === 'string' && x.trim().length > 0))).slice(0, maxLen);
+  };
+
+  const highestLevelUnlocked = clamp(raw?.highestLevelUnlocked, 1, 99, 1);
+  const currentLevel = clamp(raw?.currentLevel, 1, highestLevelUnlocked, 1);
+
+  return {
+    currentLevel,
+    highestLevelUnlocked,
+    completedMissionIds: cleanList(raw?.completedMissionIds, 200),
+    hull: clamp(raw?.hull, 0, 100, 100),
+    energy: clamp(raw?.energy, 0, 100, 100),
+    oxygen: clamp(raw?.oxygen, 0, 100, 100),
+    score: clamp(raw?.score, 0, 10000000, 0),
+    masteredCommandIds: cleanList(raw?.masteredCommandIds, 500),
+    readTransmissionIds: cleanList(raw?.readTransmissionIds, 200),
+    lastUpdated: typeof raw?.lastUpdated === 'string' && raw.lastUpdated.length > 0 ? raw.lastUpdated.slice(0, 64) : new Date().toISOString(),
+  };
+}
+
+export function readLocalOdysseyProgress(userId?: string): SpaceOdysseyProgress {
+  try {
+    const userRaw = userId ? localStorage.getItem(`${STORAGE_ODYSSEY_PROGRESS_KEY}_${userId}`) : null;
+    const globalRaw = localStorage.getItem(STORAGE_ODYSSEY_PROGRESS_KEY);
+    const chosen = userRaw || globalRaw;
+    if (chosen) {
+      return sanitizeOdysseyProgress(JSON.parse(chosen));
+    }
+  } catch {
+    // ignore
+  }
+  return { ...DEFAULT_ODYSSEY_PROGRESS, lastUpdated: new Date().toISOString() };
+}
+
+export function writeLocalOdysseyProgress(progress: SpaceOdysseyProgress, userId?: string): void {
+  const sanitized = sanitizeOdysseyProgress(progress);
+  try {
+    const serialized = JSON.stringify(sanitized);
+    localStorage.setItem(STORAGE_ODYSSEY_PROGRESS_KEY, serialized);
+    if (userId) {
+      localStorage.setItem(`${STORAGE_ODYSSEY_PROGRESS_KEY}_${userId}`, serialized);
+    }
+  } catch {
+    // ignore
+  }
+}
+
+export async function syncOdysseyProgressOnLogin(userId: string): Promise<SpaceOdysseyProgress> {
+  const local = readLocalOdysseyProgress(userId);
+  const path = `users/${userId}/progress/space_odyssey`;
+  try {
+    const ref = doc(db, 'users', userId, 'progress', 'space_odyssey');
+    const snap = await getDoc(ref);
+    if (!snap.exists()) {
+      await setDoc(ref, local, { merge: true });
+      return local;
+    }
+    const cloud = sanitizeOdysseyProgress(snap.data() as Partial<SpaceOdysseyProgress>);
+    const merged: SpaceOdysseyProgress = {
+      currentLevel: Math.max(local.currentLevel, cloud.currentLevel),
+      highestLevelUnlocked: Math.max(local.highestLevelUnlocked, cloud.highestLevelUnlocked),
+      completedMissionIds: Array.from(new Set([...cloud.completedMissionIds, ...local.completedMissionIds])).slice(0, 200),
+      hull: local.lastUpdated > cloud.lastUpdated ? local.hull : cloud.hull,
+      energy: local.lastUpdated > cloud.lastUpdated ? local.energy : cloud.energy,
+      oxygen: local.lastUpdated > cloud.lastUpdated ? local.oxygen : cloud.oxygen,
+      score: Math.max(local.score, cloud.score),
+      masteredCommandIds: Array.from(new Set([...cloud.masteredCommandIds, ...local.masteredCommandIds])).slice(0, 500),
+      readTransmissionIds: Array.from(new Set([...cloud.readTransmissionIds, ...local.readTransmissionIds])).slice(0, 200),
+      lastUpdated: new Date().toISOString(),
+    };
+    writeLocalOdysseyProgress(merged, userId);
+
+    if (
+      merged.highestLevelUnlocked > cloud.highestLevelUnlocked ||
+      merged.completedMissionIds.length > cloud.completedMissionIds.length ||
+      merged.masteredCommandIds.length > cloud.masteredCommandIds.length ||
+      merged.score > cloud.score
+    ) {
+      await setDoc(ref, merged, { merge: true });
+    }
+    return merged;
+  } catch (error) {
+    logFirestoreProgressError(error, ProgressFirestoreOp.GET, path);
+    return local;
+  }
+}
+
+export async function persistOdysseyProgress(progress: SpaceOdysseyProgress, userId?: string): Promise<void> {
+  const sanitized = sanitizeOdysseyProgress({ ...progress, lastUpdated: new Date().toISOString() });
+  writeLocalOdysseyProgress(sanitized, userId);
+  if (!userId) return;
+
+  const path = `users/${userId}/progress/space_odyssey`;
+  try {
+    const ref = doc(db, 'users', userId, 'progress', 'space_odyssey');
+    await setDoc(ref, sanitized, { merge: true });
+  } catch (error) {
+    logFirestoreProgressError(error, ProgressFirestoreOp.WRITE, path);
+  }
+}
+
+// ============================================================================
+// Synthesized Web Audio SFX (Quiz, PvP & Bridge Telemetry)
+// ============================================================================
+
 export function getRpgSfxMuted(): boolean {
   try {
     return localStorage.getItem(STORAGE_SFX_MUTED_KEY) === 'true';
@@ -470,7 +642,19 @@ export function setRpgSfxMuted(muted: boolean): void {
   }
 }
 
-export type RpgSfxType = 'match' | 'steal' | 'error' | 'levelup' | 'victory' | 'defeat' | 'countdown';
+export type RpgSfxType =
+  | 'match'
+  | 'steal'
+  | 'error'
+  | 'levelup'
+  | 'victory'
+  | 'defeat'
+  | 'countdown'
+  | 'console'
+  | 'pal_chime'
+  | 'transmission'
+  | 'warp'
+  | 'alarm';
 
 let sharedAudioCtx: AudioContext | null = null;
 
@@ -545,6 +729,29 @@ export function playRpgSfx(type: RpgSfxType): void {
       playTone(392.0, 0, 0.18, 'triangle', 0.07);
       playTone(349.23, 0.16, 0.2, 'triangle', 0.07);
       playTone(311.13, 0.34, 0.36, 'triangle', 0.06);
+      break;
+    case 'console':
+      playTone(740, 0, 0.06, 'sine', 0.055);
+      playTone(987.77, 0.04, 0.07, 'sine', 0.04);
+      break;
+    case 'pal_chime':
+      playTone(392.0, 0, 0.22, 'sine', 0.065);
+      playTone(523.25, 0.12, 0.28, 'sine', 0.06);
+      break;
+    case 'transmission':
+      playTone(880, 0, 0.07, 'sine', 0.05);
+      playTone(659.25, 0.09, 0.07, 'sine', 0.05);
+      playTone(1046.5, 0.18, 0.16, 'sine', 0.06);
+      break;
+    case 'warp':
+      playTone(220, 0, 0.18, 'sine', 0.07);
+      playTone(330, 0.1, 0.2, 'triangle', 0.08);
+      playTone(440, 0.2, 0.24, 'triangle', 0.09);
+      playTone(659.25, 0.32, 0.42, 'sine', 0.09);
+      break;
+    case 'alarm':
+      playTone(311.13, 0, 0.16, 'sawtooth', 0.055);
+      playTone(233.08, 0.18, 0.22, 'sawtooth', 0.055);
       break;
   }
 }
