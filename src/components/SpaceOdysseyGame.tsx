@@ -4,7 +4,6 @@ import {
   Volume2,
   VolumeX,
   Radio,
-  Shield,
   RotateCcw,
   ChevronRight,
   CheckCircle2,
@@ -16,6 +15,9 @@ import {
   Sparkles,
   X,
   Check,
+  BookOpen,
+  MessageSquare,
+  GraduationCap,
 } from 'lucide-react';
 import type { User } from 'firebase/auth';
 import {
@@ -23,14 +25,23 @@ import {
   type CockpitFlightMode,
   type CockpitEffectTrigger,
 } from './SpaceCockpitViewport';
+import {
+  MissionIntroModal,
+  CrewBiographiesModal,
+  CrewDialoguesModal,
+} from './OdysseyStoryModals';
 import palEyeImg from '../assets/images/pal_9000_eye_1796501201428.jpg';
 import {
   ODYSSEY_MISSIONS,
   type QuizChoiceOption,
 } from '../data/spaceOdysseyMissions';
 import {
+  CREW_DIALOGUES,
+  extractSituationWords,
+  getCrewMemberName,
+} from '../data/spaceOdysseyStory';
+import {
   HERO_CLASSES,
-  HERO_CLASS_LIST,
   type HeroClassId,
   type OfficerGender,
   type SpaceOdysseyProgress,
@@ -100,6 +111,11 @@ export const SpaceOdysseyGame: React.FC<SpaceOdysseyGameProps> = ({ user }) => {
   );
   const [isOfficerModalOpen, setIsOfficerModalOpen] = useState(false);
   const [isHqModalOpen, setIsHqModalOpen] = useState(false);
+  const [isIntroModalOpen, setIsIntroModalOpen] = useState(true);
+  const [isDialogueModalOpen, setIsDialogueModalOpen] = useState(false);
+  const [dialogueInitialTab, setDialogueInitialTab] = useState<'dialogues' | 'chapters'>('dialogues');
+  const [dialogueInitialId, setDialogueInitialId] = useState<string | undefined>(undefined);
+  const seenIntroLevelsRef = useRef<Set<number>>(new Set([1]));
   const [tagDraft, setTagDraft] = useState(battleTag);
 
   // Live Photorealistic Cockpit Motion & Optical FX
@@ -264,6 +280,30 @@ export const SpaceOdysseyGame: React.FC<SpaceOdysseyGameProps> = ({ user }) => {
     setPalMood('awaiting');
   }, []);
 
+  const handleUnlockChapter = useCallback(
+    (chapterId: string, dialogueChoiceId: string) => {
+      recordMasteredOdysseyTerm(`odyssey_dlg_${dialogueChoiceId}`);
+      updateAndPersistProgress((prev) => ({
+        ...prev,
+        unlockedChapterIds: Array.from(new Set([...(prev.unlockedChapterIds || []), chapterId])),
+      }));
+    },
+    [recordMasteredOdysseyTerm, updateAndPersistProgress]
+  );
+
+  const handleOpenDialogueForCrew = useCallback(
+    (classId: HeroClassId) => {
+      const matching = CREW_DIALOGUES.find(
+        (d) => d.crewClassId === classId && progress.highestLevelUnlocked >= d.unlockAtLevel
+      );
+      setIsOfficerModalOpen(false);
+      setDialogueInitialTab('dialogues');
+      setDialogueInitialId(matching ? matching.id : CREW_DIALOGUES[0].id);
+      setIsDialogueModalOpen(true);
+    },
+    [progress.highestLevelUnlocked]
+  );
+
   const selectSector = useCallback(
     (level: number) => {
       if (level > progress.highestLevelUnlocked) return;
@@ -274,6 +314,10 @@ export const SpaceOdysseyGame: React.FC<SpaceOdysseyGameProps> = ({ user }) => {
       resetQuestionUi();
       setFlightMode(level === 8 ? 'warp' : level === 4 ? 'dock' : 'cruise');
       triggerCockpitFx('boost');
+      if (!seenIntroLevelsRef.current.has(level)) {
+        seenIntroLevelsRef.current.add(level);
+        setIsIntroModalOpen(true);
+      }
       const targetMission = ODYSSEY_MISSIONS.find((m) => m.level === level);
       if (targetMission) {
         updateAndPersistProgress((prev) => ({
@@ -438,7 +482,7 @@ export const SpaceOdysseyGame: React.FC<SpaceOdysseyGameProps> = ({ user }) => {
   // Keyboard shortcuts: A/B/C/D or 1-4 to pick answer, Enter/Space for Next
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (isOfficerModalOpen || isHqModalOpen) return;
+      if (isOfficerModalOpen || isHqModalOpen || isIntroModalOpen || isDialogueModalOpen) return;
       const tag = (e.target as HTMLElement | null)?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA') return;
 
@@ -471,6 +515,8 @@ export const SpaceOdysseyGame: React.FC<SpaceOdysseyGameProps> = ({ user }) => {
   }, [
     isOfficerModalOpen,
     isHqModalOpen,
+    isIntroModalOpen,
+    isDialogueModalOpen,
     solvedOptionId,
     missionCleared,
     isShipDisabled,
@@ -478,6 +524,25 @@ export const SpaceOdysseyGame: React.FC<SpaceOdysseyGameProps> = ({ user }) => {
     handleSelectOption,
     handleNextStep,
   ]);
+
+  // Situation key-word breakdown for the Post-Answer full translation card
+  const situationWords = useMemo(
+    () => extractSituationWords(currentStep.situationZh),
+    [currentStep.situationZh]
+  );
+
+  // Check if an unread/new Crew Dialogue is ready at the player's unlocked level
+  const nextReadyDialogue = useMemo(
+    () =>
+      CREW_DIALOGUES.find(
+        (dlg) =>
+          progress.highestLevelUnlocked >= dlg.unlockAtLevel &&
+          !dlg.choices.some((c) => (progress.unlockedChapterIds || []).includes(c.createdChapter.id))
+      ) || null,
+    [progress.highestLevelUnlocked, progress.unlockedChapterIds]
+  );
+
+  const unlockedChapterCount = (progress.unlockedChapterIds || []).length;
 
   // Quiz Progress Math (across current sector + entire 24-question Odyssey)
   const totalQuestions = ODYSSEY_MISSIONS.reduce((acc, m) => acc + m.steps.length, 0);
@@ -628,7 +693,7 @@ export const SpaceOdysseyGame: React.FC<SpaceOdysseyGameProps> = ({ user }) => {
               className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs font-medium text-slate-100 hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               <UserCheck className="h-3.5 w-3.5 text-amber-400" />
-              <span>Officer</span>
+              <span>Crew · 船员</span>
             </button>
           </div>
         </div>
@@ -665,8 +730,8 @@ export const SpaceOdysseyGame: React.FC<SpaceOdysseyGameProps> = ({ user }) => {
           </span>
         </div>
 
-        {/* Minimal Floating Bottom-Left Officer Badge + Bottom-Right HQ Comms */}
-        <div className="absolute bottom-4 left-6 right-6 sm:left-10 sm:right-10 flex items-end justify-between gap-3">
+        {/* Minimal Floating Bottom-Left Crew Badge + Bottom-Right Story / Dialogues / HQ */}
+        <div className="absolute bottom-4 left-6 right-6 sm:left-10 sm:right-10 flex flex-wrap items-end justify-between gap-2.5">
           <button
             type="button"
             onClick={() => setIsOfficerModalOpen(true)}
@@ -680,32 +745,68 @@ export const SpaceOdysseyGame: React.FC<SpaceOdysseyGameProps> = ({ user }) => {
             >
               <img
                 src={getOfficerPortrait(activeOfficer.id, officerGender)}
-                alt={activeOfficer.nameEn}
+                alt={getCrewMemberName(activeOfficer.id, officerGender)}
                 referrerPolicy="no-referrer"
                 className="h-full w-full object-cover object-top"
               />
             </div>
             <div className="text-left leading-tight">
               <div className="text-xs font-semibold text-white">
-                {battleTag} · <span className={activeOfficer.badgeTextClass}>{activeOfficer.nameZh}</span>
+                {getCrewMemberName(activeOfficer.id, officerGender)} ·{' '}
+                <span className={activeOfficer.badgeTextClass}>{activeOfficer.nameZh}</span>
               </div>
               <div className="font-mono text-[10px] text-slate-300 tabular-nums">
-                Lv.{officerLevelInfo.level} {officerLevelInfo.tierTitleEn} · {chineseMasteredIds.length} words
+                {battleTag} · Lv.{officerLevelInfo.level} · Crew Bio
               </div>
             </div>
           </button>
 
-          <button
-            type="button"
-            onClick={() => {
-              setIsHqModalOpen(true);
-              playRpgSfx('transmission');
-            }}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-black/65 hover:bg-black/85 border border-slate-700/80 px-3 py-2 text-xs font-medium text-amber-300 backdrop-blur-sm transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            <Radio className="h-3.5 w-3.5" />
-            <span>总部电报 · HQ Brief</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setIsIntroModalOpen(true);
+                playRpgSfx('console');
+              }}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-black/65 hover:bg-black/85 border border-slate-700/80 px-3 py-2 text-xs font-medium text-slate-100 backdrop-blur-sm transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <BookOpen className="h-3.5 w-3.5 text-cyan-300" />
+              <span>Story · 剧情</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setDialogueInitialTab('dialogues');
+                setDialogueInitialId(nextReadyDialogue?.id);
+                setIsDialogueModalOpen(true);
+                playRpgSfx('transmission');
+              }}
+              className={cn(
+                'inline-flex items-center gap-1.5 rounded-xl bg-black/65 hover:bg-black/85 border px-3 py-2 text-xs font-medium backdrop-blur-sm transition-colors whitespace-nowrap shrink-0 cursor-pointer',
+                nextReadyDialogue
+                  ? 'border-cyan-400/70 text-cyan-200'
+                  : 'border-slate-700/80 text-slate-200'
+              )}
+            >
+              <MessageSquare className="h-3.5 w-3.5 text-cyan-300" />
+              <span className="tabular-nums">
+                Dialogues · 章节{unlockedChapterCount > 0 ? ` (${unlockedChapterCount})` : ''}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setIsHqModalOpen(true);
+                playRpgSfx('transmission');
+              }}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-black/65 hover:bg-black/85 border border-slate-700/80 px-3 py-2 text-xs font-medium text-amber-300 backdrop-blur-sm transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <Radio className="h-3.5 w-3.5" />
+              <span>HQ Brief</span>
+            </button>
+          </div>
         </div>
       </div>
 
@@ -797,7 +898,20 @@ export const SpaceOdysseyGame: React.FC<SpaceOdysseyGameProps> = ({ user }) => {
                 </div>
               </div>
 
-              <div className="flex items-center gap-2 shrink-0">
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDialogueInitialTab('dialogues');
+                    setDialogueInitialId(nextReadyDialogue?.id);
+                    setIsDialogueModalOpen(true);
+                    playRpgSfx('transmission');
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-cyan-500/50 bg-cyan-500/15 hover:bg-cyan-500/25 px-3.5 py-2 text-xs font-semibold text-cyan-200 transition-colors whitespace-nowrap cursor-pointer"
+                >
+                  <MessageSquare className="h-3.5 w-3.5" />
+                  <span>{nextReadyDialogue ? 'Crew Dialogue Ready' : 'Crew Dialogues'}</span>
+                </button>
                 <button
                   type="button"
                   onClick={() => selectSector(activeLevel)}
@@ -1025,6 +1139,148 @@ export const SpaceOdysseyGame: React.FC<SpaceOdysseyGameProps> = ({ user }) => {
                   </motion.div>
                 )}
               </AnimatePresence>
+
+              {/* POST-ANSWER FULL SENTENCE & ALL-WORDS TRANSLATION BREAKDOWN */}
+              <AnimatePresence>
+                {solvedOptionId && (
+                  <motion.div
+                    initial={{ opacity: 0, y: 8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -4 }}
+                    transition={{ duration: 0.22 }}
+                    className="rounded-xl border border-slate-800 bg-[#0B111E] p-4 space-y-4"
+                  >
+                    {/* Header */}
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-2.5">
+                      <div className="flex items-center gap-2">
+                        <GraduationCap className="h-4 w-4 text-cyan-300" />
+                        <span className="text-xs font-bold text-white">
+                          Full Sentence & All Words Translation · 全句翻译与词汇表
+                        </span>
+                      </div>
+                      <span className="font-mono text-[11px] text-slate-400">
+                        Tap any word to hear Mandarin
+                      </span>
+                    </div>
+
+                    {/* Full Situation Sentence Translation */}
+                    <div className="flex items-start justify-between gap-3 rounded-lg border border-slate-800/90 bg-[#0F1729] px-3.5 py-2.5">
+                      <div className="min-w-0 space-y-0.5">
+                        <div className="font-mono text-[10px] uppercase tracking-wider text-amber-300">
+                          Situation Sentence · 情境原句
+                        </div>
+                        <div className="text-sm sm:text-base font-bold text-white">
+                          {currentStep.situationZh}
+                        </div>
+                        <div className="font-mono text-xs text-cyan-300">
+                          {currentStep.situationPinyin}
+                        </div>
+                        <div className="text-xs text-slate-200 pt-0.5">
+                          <span className="font-medium text-white">EN:</span> {currentStep.situationEn}
+                          <span className="mx-2 text-slate-600">|</span>
+                          <span className="font-medium text-slate-300">SR:</span>{' '}
+                          <span className="text-slate-300">{currentStep.situationSr}</span>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => speakMandarin(currentStep.situationZh, sfxMuted)}
+                        aria-label="Listen to full Chinese situation sentence"
+                        className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-700 bg-slate-900 text-cyan-300 hover:bg-slate-800 cursor-pointer"
+                      >
+                        <Volume2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+
+                    {/* Key Words Extracted from the Situation Sentence */}
+                    {situationWords.length > 0 && (
+                      <div className="space-y-2">
+                        <div className="font-mono text-[11px] text-slate-400 uppercase tracking-wider">
+                          Words in the Situation · 句子中的关键词
+                        </div>
+                        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2">
+                          {situationWords.map((w) => (
+                            <button
+                              key={w.zh}
+                              type="button"
+                              onClick={() => speakMandarin(w.zh, sfxMuted)}
+                              className="rounded-lg border border-slate-800 bg-[#0E1422] hover:border-cyan-500/50 px-3 py-2 text-left transition-colors cursor-pointer"
+                            >
+                              <div className="flex items-center justify-between gap-1.5">
+                                <div className="flex items-center gap-1.5 min-w-0">
+                                  <span className="text-base leading-none" aria-hidden="true">
+                                    {w.emoji}
+                                  </span>
+                                  <span className="text-sm font-bold text-white truncate">
+                                    {w.zh}
+                                  </span>
+                                </div>
+                                <Volume2 className="h-3 w-3 text-slate-500 shrink-0" />
+                              </div>
+                              <div className="font-mono text-[11px] text-cyan-300 mt-0.5 truncate">
+                                {w.pinyin} <span className="text-slate-500">({w.vuk})</span>
+                              </div>
+                              <div className="text-[11px] text-slate-300 mt-0.5 truncate">
+                                {w.en} · <span className="text-slate-400">{w.sr}</span>
+                              </div>
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* All 4 Option Words (A–D) Full Translations */}
+                    <div className="space-y-2">
+                      <div className="font-mono text-[11px] text-slate-400 uppercase tracking-wider">
+                        All 4 Command Words · 四个选项完整翻译 (A–D)
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+                        {currentStep.options.map((opt) => (
+                          <button
+                            key={`gloss_${opt.id}`}
+                            type="button"
+                            onClick={() => speakMandarin(opt.zh, sfxMuted)}
+                            className={cn(
+                              'rounded-lg border px-3 py-2 text-left transition-colors cursor-pointer',
+                              opt.isCorrect
+                                ? 'border-emerald-500/50 bg-emerald-500/10 hover:border-emerald-400'
+                                : 'border-slate-800 bg-[#0E1422] hover:border-cyan-500/50'
+                            )}
+                          >
+                            <div className="flex items-center justify-between gap-1.5">
+                              <div className="flex items-center gap-1.5 min-w-0">
+                                <span
+                                  className={cn(
+                                    'font-mono text-[10px] font-bold px-1.5 py-0.5 rounded',
+                                    opt.isCorrect
+                                      ? 'bg-emerald-400 text-slate-950'
+                                      : 'bg-slate-800 text-slate-300'
+                                  )}
+                                >
+                                  {opt.isCorrect ? `${opt.letter} ✓` : opt.letter}
+                                </span>
+                                <span className="text-base leading-none" aria-hidden="true">
+                                  {opt.emoji}
+                                </span>
+                                <span className="text-sm font-bold text-white truncate">
+                                  {opt.zh}
+                                </span>
+                              </div>
+                              <Volume2 className="h-3 w-3 text-slate-500 shrink-0" />
+                            </div>
+                            <div className="font-mono text-[11px] text-cyan-300 mt-1 truncate">
+                              {opt.pinyin} <span className="text-slate-500">({opt.vuk})</span>
+                            </div>
+                            <div className="text-[11px] text-slate-200 mt-0.5 truncate">
+                              {opt.en} · <span className="text-slate-400">{opt.sr}</span>
+                            </div>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
             </div>
           )}
         </div>
@@ -1125,164 +1381,45 @@ export const SpaceOdysseyGame: React.FC<SpaceOdysseyGameProps> = ({ user }) => {
       </AnimatePresence>
 
       {/* ================================================================== */}
-      {/* STARFLEET OFFICER QUARTERS MODAL (Male & Female Officers)          */}
+      {/* MISSION STORY INTRO, CREW BIOGRAPHIES & BRANCHING DIALOGUES MODALS */}
       {/* ================================================================== */}
-      <AnimatePresence>
-        {isOfficerModalOpen && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            onClick={() => setIsOfficerModalOpen(false)}
-            className="fixed inset-0 z-[120] flex items-center justify-center bg-black/80 backdrop-blur-sm p-4 overflow-y-auto"
-          >
-            <motion.div
-              initial={{ opacity: 0, scale: 0.95, y: 12 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.95, y: 12 }}
-              onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-4xl rounded-2xl border border-slate-700 bg-[#0B0F18] text-white shadow-2xl overflow-hidden my-auto max-h-[92vh] flex flex-col"
-            >
-              <div className="flex items-center justify-between bg-[#F4F5F7] text-slate-950 px-5 py-3.5 border-b border-slate-300">
-                <div>
-                  <div className="font-mono text-[11px] font-semibold text-slate-600">
-                    Starfleet Personnel Registry · 船员档案
-                  </div>
-                  <h3 className="text-lg font-bold tracking-tight">Select Bridge Officer</h3>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    handleSaveBattleTag();
-                    setIsOfficerModalOpen(false);
-                  }}
-                  className="rounded-lg bg-slate-900 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 cursor-pointer"
-                >
-                  Save & Return
-                </button>
-              </div>
+      <MissionIntroModal
+        isOpen={isIntroModalOpen}
+        level={activeLevel}
+        sfxMuted={sfxMuted}
+        onSpeak={(text) => speakMandarin(text, sfxMuted)}
+        onClose={() => setIsIntroModalOpen(false)}
+      />
 
-              <div className="p-5 space-y-5 overflow-y-auto">
-                <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 rounded-xl border border-slate-800 bg-[#0F1524] p-3.5">
-                  <div className="flex-1 min-w-[200px]">
-                    <label className="block text-xs font-medium text-slate-400 mb-1">
-                      Commander Callsign
-                    </label>
-                    <input
-                      type="text"
-                      maxLength={20}
-                      value={tagDraft}
-                      onChange={(e) => setTagDraft(e.target.value)}
-                      onBlur={handleSaveBattleTag}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter') handleSaveBattleTag();
-                      }}
-                      placeholder="Enter callsign..."
-                      className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm font-semibold text-white outline-none focus:border-cyan-400"
-                    />
-                  </div>
+      <CrewBiographiesModal
+        isOpen={isOfficerModalOpen}
+        heroClassId={heroClassId}
+        officerGender={officerGender}
+        tagDraft={tagDraft}
+        officerLevel={officerLevelInfo.level}
+        officerTierEn={officerLevelInfo.tierTitleEn}
+        officerTierZh={officerLevelInfo.tierTitleZh}
+        onChangeTagDraft={setTagDraft}
+        onSaveBattleTag={handleSaveBattleTag}
+        onSelectOfficer={handleSelectOfficer}
+        onSelectGender={handleSelectOfficerGender}
+        onSpeak={(text) => speakMandarin(text, sfxMuted)}
+        onOpenDialogueForCrew={handleOpenDialogueForCrew}
+        onClose={() => setIsOfficerModalOpen(false)}
+      />
 
-                  {/* Male / Female Starfleet Crew Toggle */}
-                  <div>
-                    <div className="text-xs font-medium text-slate-400 mb-1">
-                      Crew Roster · 军官形象
-                    </div>
-                    <div
-                      className="inline-flex items-center rounded-lg border border-slate-700 bg-slate-950 p-0.5"
-                      role="group"
-                      aria-label="Select male or female Starfleet officers"
-                    >
-                      <button
-                        type="button"
-                        onClick={() => handleSelectOfficerGender('male')}
-                        className={cn(
-                          'px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer',
-                          officerGender === 'male'
-                            ? 'bg-[#F4F5F7] text-slate-950 font-semibold'
-                            : 'text-slate-400 hover:text-slate-100'
-                        )}
-                      >
-                        Male Officers · 男军官
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleSelectOfficerGender('female')}
-                        className={cn(
-                          'px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer',
-                          officerGender === 'female'
-                            ? 'bg-[#F4F5F7] text-slate-950 font-semibold'
-                            : 'text-slate-400 hover:text-slate-100'
-                        )}
-                      >
-                        Female Officers · 女军官
-                      </button>
-                    </div>
-                  </div>
-
-                  <div className="font-mono md:text-right">
-                    <div className="text-[11px] text-slate-400">Current Starfleet Rank</div>
-                    <div className="text-base font-bold text-amber-400 tabular-nums">
-                      Lv.{officerLevelInfo.level} {officerLevelInfo.tierTitleEn} ({officerLevelInfo.tierTitleZh})
-                    </div>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                  {HERO_CLASS_LIST.map((officer) => {
-                    const selected = officer.id === heroClassId;
-                    return (
-                      <button
-                        key={officer.id}
-                        type="button"
-                        onClick={() => handleSelectOfficer(officer.id)}
-                        className={cn(
-                          'group flex flex-col overflow-hidden rounded-xl border text-left transition-all cursor-pointer',
-                          selected
-                            ? cn(officer.ringClass, 'ring-2 bg-slate-900')
-                            : 'border-slate-800 bg-[#0F1524] hover:border-slate-600'
-                        )}
-                      >
-                        <div className="relative aspect-square w-full overflow-hidden bg-black">
-                          <img
-                            src={getOfficerPortrait(officer.id, officerGender)}
-                            alt={`${officerGender === 'male' ? 'Male' : 'Female'} ${officer.nameEn}`}
-                            referrerPolicy="no-referrer"
-                            className="h-full w-full object-cover object-top transition-transform duration-300 group-hover:scale-105"
-                          />
-                          <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/90 via-black/25 to-transparent" />
-                          <div className="absolute bottom-2.5 inset-x-3">
-                            <div className={cn('font-mono text-[11px] font-semibold', officer.badgeTextClass)}>
-                              {officer.nameZh} · {officer.pinyinZh}
-                            </div>
-                            <div className="text-base font-bold text-white leading-tight">
-                              {officer.nameEn}
-                            </div>
-                          </div>
-                        </div>
-
-                        <div className="flex-1 p-3 space-y-1.5">
-                          <div className="text-[11px] font-medium text-slate-400">
-                            {officer.divisionEn}
-                          </div>
-                          <p className="text-xs text-slate-200 leading-snug">
-                            {officer.bridgePerkEn}
-                          </p>
-                          <div className="pt-2 text-xs font-semibold flex items-center justify-between">
-                            <span className={selected ? 'text-emerald-400' : 'text-slate-400'}>
-                              {selected ? 'Active Officer' : 'Assign to Bridge'}
-                            </span>
-                            {selected && <Shield className="h-3.5 w-3.5 text-emerald-400" />}
-                          </div>
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      <CrewDialoguesModal
+        isOpen={isDialogueModalOpen}
+        initialTab={dialogueInitialTab}
+        initialDialogueId={dialogueInitialId}
+        highestLevelUnlocked={progress.highestLevelUnlocked}
+        unlockedChapterIds={progress.unlockedChapterIds || []}
+        officerGender={officerGender}
+        battleTag={battleTag}
+        onUnlockChapter={handleUnlockChapter}
+        onSpeak={(text) => speakMandarin(text, sfxMuted)}
+        onClose={() => setIsDialogueModalOpen(false)}
+      />
     </div>
   );
 };

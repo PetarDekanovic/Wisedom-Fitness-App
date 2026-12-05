@@ -350,6 +350,7 @@
         "score": { "type": "number" },
         "masteredCommandIds": { "type": "array", "items": { "type": "string" } },
         "readTransmissionIds": { "type": "array", "items": { "type": "string" } },
+        "unlockedChapterIds": { "type": "array", "items": { "type": "string" } },
         "lastUpdated": { "type": "string", "format": "date-time" }
       },
       "required": ["currentLevel", "highestLevelUnlocked", "completedMissionIds", "hull", "energy", "oxygen", "score", "masteredCommandIds", "readTransmissionIds", "lastUpdated"]

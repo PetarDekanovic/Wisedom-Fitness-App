@@ -565,6 +565,7 @@ export interface SpaceOdysseyProgress {
   score: number;
   masteredCommandIds: string[];
   readTransmissionIds: string[];
+  unlockedChapterIds: string[];
   lastUpdated: string;
 }
 
@@ -578,6 +579,7 @@ export const DEFAULT_ODYSSEY_PROGRESS: SpaceOdysseyProgress = {
   score: 0,
   masteredCommandIds: [],
   readTransmissionIds: [],
+  unlockedChapterIds: [],
   lastUpdated: new Date(0).toISOString(),
 };
 
@@ -604,6 +606,7 @@ function sanitizeOdysseyProgress(raw: Partial<SpaceOdysseyProgress> | null | und
     score: clamp(raw?.score, 0, 10000000, 0),
     masteredCommandIds: cleanList(raw?.masteredCommandIds, 500),
     readTransmissionIds: cleanList(raw?.readTransmissionIds, 200),
+    unlockedChapterIds: cleanList(raw?.unlockedChapterIds, 100),
     lastUpdated: typeof raw?.lastUpdated === 'string' && raw.lastUpdated.length > 0 ? raw.lastUpdated.slice(0, 64) : new Date().toISOString(),
   };
 }
@@ -656,6 +659,7 @@ export async function syncOdysseyProgressOnLogin(userId: string): Promise<SpaceO
       score: Math.max(local.score, cloud.score),
       masteredCommandIds: Array.from(new Set([...cloud.masteredCommandIds, ...local.masteredCommandIds])).slice(0, 500),
       readTransmissionIds: Array.from(new Set([...cloud.readTransmissionIds, ...local.readTransmissionIds])).slice(0, 200),
+      unlockedChapterIds: Array.from(new Set([...cloud.unlockedChapterIds, ...local.unlockedChapterIds])).slice(0, 100),
       lastUpdated: new Date().toISOString(),
     };
     writeLocalOdysseyProgress(merged, userId);
@@ -664,6 +668,7 @@ export async function syncOdysseyProgressOnLogin(userId: string): Promise<SpaceO
       merged.highestLevelUnlocked > cloud.highestLevelUnlocked ||
       merged.completedMissionIds.length > cloud.completedMissionIds.length ||
       merged.masteredCommandIds.length > cloud.masteredCommandIds.length ||
+      merged.unlockedChapterIds.length > cloud.unlockedChapterIds.length ||
       merged.score > cloud.score
     ) {
       await setDoc(ref, merged, { merge: true });
