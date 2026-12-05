@@ -1,12 +1,17 @@
 import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { auth, db } from '../firebase';
-import captainPortrait from '../assets/images/starfleet_captain_1796501196306.jpg';
-import sciencePortrait from '../assets/images/starfleet_science_1796501196845.jpg';
-import tacticalPortrait from '../assets/images/starfleet_tactical_1796501197631.jpg';
-import engineerPortrait from '../assets/images/starfleet_engineer_1796501199844.jpg';
+import captainPortraitFemale from '../assets/images/starfleet_captain_1796501196306.jpg';
+import sciencePortraitFemale from '../assets/images/starfleet_science_1796501196845.jpg';
+import tacticalPortraitFemale from '../assets/images/starfleet_tactical_1796501197631.jpg';
+import engineerPortraitFemale from '../assets/images/starfleet_engineer_1796501199844.jpg';
+import captainPortraitMale from '../assets/images/starfleet_captain_male_1796502500556.jpg';
+import sciencePortraitMale from '../assets/images/starfleet_science_male_1796502502347.jpg';
+import tacticalPortraitMale from '../assets/images/starfleet_tactical_male_1796502502928.jpg';
+import engineerPortraitMale from '../assets/images/starfleet_engineer_male_1796502503999.jpg';
 
 // Preserve internal keys so existing Firestore profiles and PvP rooms remain 100% compatible
 export type HeroClassId = 'wizard' | 'paladin' | 'barbarian' | 'archer';
+export type OfficerGender = 'male' | 'female';
 
 export interface HeroClassMeta {
   id: HeroClassId;
@@ -20,6 +25,10 @@ export interface HeroClassMeta {
   bridgePerkEn: string;
   bridgePerkSr: string;
   portrait: string;
+  portraits: {
+    male: string;
+    female: string;
+  };
   /** Subtle scale to keep framing edge-to-edge */
   portraitScaleClass: string;
   accentHex: string;
@@ -43,7 +52,11 @@ export const HERO_CLASSES: Record<HeroClassId, HeroClassMeta> = {
     mottoSr: 'Smirena komanda i disciplina vode brod kroz svaku nepoznanicu.',
     bridgePerkEn: '+10% mission command score & diplomatic HQ options',
     bridgePerkSr: '+10% poena za komandne odluke i diplomatske poruke',
-    portrait: captainPortrait,
+    portrait: captainPortraitMale,
+    portraits: {
+      male: captainPortraitMale,
+      female: captainPortraitFemale,
+    },
     portraitScaleClass: 'scale-[1.03]',
     accentHex: '#f59e0b',
     barGradientClass: 'from-amber-500 via-yellow-400 to-orange-400',
@@ -64,7 +77,11 @@ export const HERO_CLASSES: Record<HeroClassId, HeroClassMeta> = {
     mottoSr: 'Logika, radoznalost i znanje jezika otključavaju duboki svemir.',
     bridgePerkEn: 'Free PAL linguistic scan hint once per mission sector',
     bridgePerkSr: 'Besplatan PAL lingvistički skener u svakom sektoru',
-    portrait: sciencePortrait,
+    portrait: sciencePortraitMale,
+    portraits: {
+      male: sciencePortraitMale,
+      female: sciencePortraitFemale,
+    },
     portraitScaleClass: 'scale-[1.03]',
     accentHex: '#0ea5e9',
     barGradientClass: 'from-sky-500 via-cyan-400 to-blue-400',
@@ -85,7 +102,11 @@ export const HERO_CLASSES: Record<HeroClassId, HeroClassMeta> = {
     mottoSr: 'Brzina, budnost i odlučna reakcija štite posadu u svakom duelu.',
     bridgePerkEn: 'Reduced hull damage (-35%) on misread dashboard alerts',
     bridgePerkSr: 'Smanjeno oštećenje trupa (-35%) pri pogrešnoj komandi',
-    portrait: tacticalPortrait,
+    portrait: tacticalPortraitMale,
+    portraits: {
+      male: tacticalPortraitMale,
+      female: tacticalPortraitFemale,
+    },
     portraitScaleClass: 'scale-[1.03]',
     accentHex: '#ef4444',
     barGradientClass: 'from-red-600 via-rose-500 to-amber-500',
@@ -106,7 +127,11 @@ export const HERO_CLASSES: Record<HeroClassId, HeroClassMeta> = {
     mottoSr: 'Preciznost i miran fokus održavaju svaku misiju na pravom kursu.',
     bridgePerkEn: 'Bonus +6% Energy & Oxygen recovery after each sector jump',
     bridgePerkSr: 'Bonus +6% obnove energije i kiseonika posle svakog sektora',
-    portrait: engineerPortrait,
+    portrait: engineerPortraitMale,
+    portraits: {
+      male: engineerPortraitMale,
+      female: engineerPortraitFemale,
+    },
     portraitScaleClass: 'scale-[1.03]',
     accentHex: '#10b981',
     barGradientClass: 'from-emerald-500 via-teal-400 to-cyan-400',
@@ -124,6 +149,11 @@ export const HERO_CLASS_LIST: HeroClassMeta[] = [
   HERO_CLASSES.barbarian,
   HERO_CLASSES.archer,
 ];
+
+export function getOfficerPortrait(classId: HeroClassId, gender: OfficerGender = 'male'): string {
+  const cls = HERO_CLASSES[classId] || HERO_CLASSES.paladin;
+  return cls.portraits[gender] || cls.portrait;
+}
 
 export interface HeroLevelInfo {
   level: number;
@@ -200,6 +230,7 @@ export function calculateHeroLevel(learnedWordsRaw: number): HeroLevelInfo {
 }
 
 const STORAGE_HERO_CLASS_KEY = 'wisefit_rpg_hero_class_v1';
+const STORAGE_OFFICER_GENDER_KEY = 'wisefit_rpg_officer_gender_v1';
 const STORAGE_BATTLE_TAG_KEY = 'wisefit_rpg_battle_tag_v1';
 const STORAGE_SFX_MUTED_KEY = 'wisefit_rpg_sfx_muted_v1';
 const STORAGE_ODYSSEY_PROGRESS_KEY = 'wisefit_space_odyssey_progress_v1';
@@ -248,6 +279,31 @@ export function saveStoredHeroClass(classId: HeroClassId, userId?: string): void
   }
 }
 
+export function getStoredOfficerGender(userId?: string): OfficerGender {
+  try {
+    if (userId) {
+      const userRaw = localStorage.getItem(`${STORAGE_OFFICER_GENDER_KEY}_${userId}`);
+      if (userRaw === 'male' || userRaw === 'female') return userRaw;
+    }
+    const raw = localStorage.getItem(STORAGE_OFFICER_GENDER_KEY);
+    if (raw === 'male' || raw === 'female') return raw;
+  } catch {
+    // ignore
+  }
+  return 'male';
+}
+
+export function saveStoredOfficerGender(gender: OfficerGender, userId?: string): void {
+  try {
+    localStorage.setItem(STORAGE_OFFICER_GENDER_KEY, gender);
+    if (userId) {
+      localStorage.setItem(`${STORAGE_OFFICER_GENDER_KEY}_${userId}`, gender);
+    }
+  } catch {
+    // ignore
+  }
+}
+
 export function getStoredBattleTag(fallbackName?: string, userId?: string): string {
   try {
     if (userId) {
@@ -282,6 +338,7 @@ export function saveStoredBattleTag(tag: string, userId?: string): void {
 export interface CloudHeroProfile {
   heroClass: HeroClassId;
   battleTag: string;
+  officerGender: OfficerGender;
   updatedAt: string;
 }
 
@@ -298,11 +355,17 @@ export async function loadCloudHeroProfile(userId: string): Promise<CloudHeroPro
     const battleTag = typeof data.battleTag === 'string' && data.battleTag.trim().length > 0
       ? data.battleTag.trim().slice(0, 20)
       : 'Commander';
+    const officerGender: OfficerGender =
+      data.officerGender === 'female' || data.officerGender === 'male'
+        ? data.officerGender
+        : getStoredOfficerGender(userId);
     saveStoredHeroClass(heroClass, userId);
     saveStoredBattleTag(battleTag, userId);
+    saveStoredOfficerGender(officerGender, userId);
     return {
       heroClass,
       battleTag,
+      officerGender,
       updatedAt: typeof data.updatedAt === 'string' ? data.updatedAt : new Date().toISOString(),
     };
   } catch (error) {
@@ -314,11 +377,14 @@ export async function loadCloudHeroProfile(userId: string): Promise<CloudHeroPro
 export async function saveCloudHeroProfile(
   userId: string,
   heroClass: HeroClassId,
-  battleTag: string
+  battleTag: string,
+  officerGender?: OfficerGender
 ): Promise<void> {
   const cleanedTag = (battleTag || 'Commander').trim().slice(0, 20) || 'Commander';
+  const resolvedGender: OfficerGender = officerGender || getStoredOfficerGender(userId);
   saveStoredHeroClass(heroClass, userId);
   saveStoredBattleTag(cleanedTag, userId);
+  saveStoredOfficerGender(resolvedGender, userId);
 
   const path = `users/${userId}/progress/rpg_hero`;
   try {
@@ -328,6 +394,7 @@ export async function saveCloudHeroProfile(
       {
         heroClass,
         battleTag: cleanedTag,
+        officerGender: resolvedGender,
         updatedAt: new Date().toISOString(),
       },
       { merge: true }

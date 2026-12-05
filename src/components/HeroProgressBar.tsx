@@ -15,9 +15,15 @@ import {
   HERO_CLASSES,
   HERO_CLASS_LIST,
   HeroClassId,
+  OfficerGender,
   calculateHeroLevel,
+  getOfficerPortrait,
+  getStoredOfficerGender,
+  saveStoredOfficerGender,
+  saveCloudHeroProfile,
   playRpgSfx,
 } from '../lib/rpgHeroSystem';
+import { auth } from '../firebase';
 import { cn } from '../lib/utils';
 
 interface HeroProgressBarProps {
@@ -47,8 +53,22 @@ export const HeroProgressBar: React.FC<HeroProgressBarProps> = ({
   const [isSelectorOpen, setIsSelectorOpen] = useState(false);
   const [levelUpBanner, setLevelUpBanner] = useState<number | null>(null);
   const [tagDraft, setTagDraft] = useState(battleTag);
+  const [officerGender, setOfficerGender] = useState<OfficerGender>(() =>
+    getStoredOfficerGender(auth.currentUser?.uid)
+  );
 
   const hero = HERO_CLASSES[heroClassId] || HERO_CLASSES.paladin;
+  const heroPortrait = getOfficerPortrait(hero.id, officerGender);
+
+  const handleToggleGender = (gender: OfficerGender) => {
+    setOfficerGender(gender);
+    const uid = auth.currentUser?.uid;
+    saveStoredOfficerGender(gender, uid);
+    playRpgSfx('console');
+    if (uid) {
+      saveCloudHeroProfile(uid, heroClassId, battleTag, gender);
+    }
+  };
   const levelInfo = calculateHeroLevel(learnedCount);
   const overallPct = totalVocabCount > 0 ? Math.min(100, Math.round((learnedCount / totalVocabCount) * 100)) : 0;
 
@@ -130,7 +150,7 @@ export const HeroProgressBar: React.FC<HeroProgressBarProps> = ({
               )}
             >
               <img
-                src={hero.portrait}
+                src={heroPortrait}
                 alt={hero.nameEn}
                 referrerPolicy="no-referrer"
                 className={cn(
@@ -344,8 +364,41 @@ export const HeroProgressBar: React.FC<HeroProgressBarProps> = ({
                 </div>
               </div>
 
+              {/* Officer Gender Switcher */}
+              <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+                <span className={cn('text-xs font-semibold', isDarkMode ? 'text-zinc-400' : 'text-zinc-600')}>
+                  Izaberi posadu (Muški / Ženski oficiri):
+                </span>
+                <div className={cn('inline-flex rounded-xl border p-1', isDarkMode ? 'border-white/10 bg-white/5' : 'border-zinc-200 bg-zinc-100')}>
+                  <button
+                    type="button"
+                    onClick={() => handleToggleGender('male')}
+                    className={cn(
+                      'px-3.5 py-1.5 rounded-lg text-xs font-bold transition-colors whitespace-nowrap cursor-pointer',
+                      officerGender === 'male'
+                        ? 'bg-sky-500 text-slate-950'
+                        : isDarkMode ? 'text-zinc-300 hover:text-white' : 'text-zinc-600 hover:text-zinc-900'
+                    )}
+                  >
+                    Muški Oficiri · Male
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleToggleGender('female')}
+                    className={cn(
+                      'px-3.5 py-1.5 rounded-lg text-xs font-bold transition-colors whitespace-nowrap cursor-pointer',
+                      officerGender === 'female'
+                        ? 'bg-sky-500 text-slate-950'
+                        : isDarkMode ? 'text-zinc-300 hover:text-white' : 'text-zinc-600 hover:text-zinc-900'
+                    )}
+                  >
+                    Ženski Oficiri · Female
+                  </button>
+                </div>
+              </div>
+
               {/* 4 Starfleet Officer Cards */}
-              <div className="mt-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 {HERO_CLASS_LIST.map((cls) => {
                   const isSelected = cls.id === heroClassId;
                   return (
@@ -369,7 +422,7 @@ export const HeroProgressBar: React.FC<HeroProgressBarProps> = ({
                       {/* Portrait */}
                       <div className="relative aspect-square w-full overflow-hidden bg-black">
                         <img
-                          src={cls.portrait}
+                          src={getOfficerPortrait(cls.id, officerGender)}
                           alt={cls.nameEn}
                           referrerPolicy="no-referrer"
                           className={cn(

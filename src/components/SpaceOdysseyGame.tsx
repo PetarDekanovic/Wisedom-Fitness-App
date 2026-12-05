@@ -22,7 +22,11 @@ import {
   Layers,
 } from 'lucide-react';
 import type { User } from 'firebase/auth';
-import kubrickCockpitImg from '../assets/images/kubrick_bridge_cockpit_1796501199847.jpg';
+import {
+  SpaceCockpitViewport,
+  type CockpitFlightMode,
+  type CockpitEffectTrigger,
+} from './SpaceCockpitViewport';
 import palEyeImg from '../assets/images/pal_9000_eye_1796501201428.jpg';
 import {
   BRIDGE_COMMANDS,
@@ -36,10 +40,14 @@ import {
   HERO_CLASSES,
   HERO_CLASS_LIST,
   type HeroClassId,
+  type OfficerGender,
   type SpaceOdysseyProgress,
   calculateHeroLevel,
+  getOfficerPortrait,
   getStoredHeroClass,
   saveStoredHeroClass,
+  getStoredOfficerGender,
+  saveStoredOfficerGender,
   getStoredBattleTag,
   saveStoredBattleTag,
   loadCloudHeroProfile,
@@ -118,11 +126,18 @@ export const SpaceOdysseyGame: React.FC<SpaceOdysseyGameProps> = ({ user }) => {
 
   // Starfleet Officer Profile (shared across Quiz + PvP + Space Odyssey)
   const [heroClassId, setHeroClassId] = useState<HeroClassId>(() => getStoredHeroClass(userId));
+  const [officerGender, setOfficerGender] = useState<OfficerGender>(() =>
+    getStoredOfficerGender(userId)
+  );
   const [battleTag, setBattleTag] = useState<string>(() =>
     getStoredBattleTag(user?.displayName || undefined, userId)
   );
   const [isOfficerModalOpen, setIsOfficerModalOpen] = useState(false);
   const [tagDraft, setTagDraft] = useState(battleTag);
+
+  // Live Cockpit Space Flight Motion & Asteroid Visual FX
+  const [flightMode, setFlightMode] = useState<CockpitFlightMode>('cruise');
+  const [cockpitFx, setCockpitFx] = useState<CockpitEffectTrigger | null>(null);
 
   // Shared Chinese Mastery Count (syncs with Chinese vocabulary progress)
   const [chineseMasteredIds, setChineseMasteredIds] = useState<string[]>(
@@ -193,6 +208,9 @@ export const SpaceOdysseyGame: React.FC<SpaceOdysseyGameProps> = ({ user }) => {
         setHeroClassId(cloud.heroClass);
         setBattleTag(cloud.battleTag);
         setTagDraft(cloud.battleTag);
+        if (cloud.officerGender) {
+          setOfficerGender(cloud.officerGender);
+        }
       }
     });
 
@@ -231,6 +249,45 @@ export const SpaceOdysseyGame: React.FC<SpaceOdysseyGameProps> = ({ user }) => {
     window.setTimeout(() => setBridgeFlash('none'), 520);
   }, []);
 
+  const triggerCockpitFx = useCallback((type: CockpitEffectTrigger['type']) => {
+    setCockpitFx({ id: Date.now() + Math.random(), type });
+  }, []);
+
+  const applyCommandFlightFx = useCallback(
+    (cmdId: BridgeCommand['id']) => {
+      switch (cmdId) {
+        case 'start_engine':
+          setFlightMode('boost');
+          triggerCockpitFx('boost');
+          break;
+        case 'shields_up':
+          triggerCockpitFx('shield');
+          break;
+        case 'scan_radar':
+          triggerCockpitFx('radar');
+          break;
+        case 'launch_probe':
+          triggerCockpitFx('probe');
+          break;
+        case 'adjust_course':
+          setFlightMode('evade');
+          triggerCockpitFx('evade');
+          break;
+        case 'decelerate_dock':
+          setFlightMode('dock');
+          triggerCockpitFx('dock');
+          break;
+        case 'warp_jump':
+          setFlightMode('warp');
+          triggerCockpitFx('warp');
+          break;
+        default:
+          break;
+      }
+    },
+    [triggerCockpitFx]
+  );
+
   const updateAndPersistProgress = useCallback(
     (updater: (prev: SpaceOdysseyProgress) => SpaceOdysseyProgress) => {
       setProgress((prev) => {
@@ -260,10 +317,22 @@ export const SpaceOdysseyGame: React.FC<SpaceOdysseyGameProps> = ({ user }) => {
       saveStoredHeroClass(id, userId);
       playRpgSfx('console');
       if (userId) {
-        saveCloudHeroProfile(userId, id, battleTag);
+        saveCloudHeroProfile(userId, id, battleTag, officerGender);
       }
     },
-    [userId, battleTag]
+    [userId, battleTag, officerGender]
+  );
+
+  const handleSelectOfficerGender = useCallback(
+    (gender: OfficerGender) => {
+      setOfficerGender(gender);
+      saveStoredOfficerGender(gender, userId);
+      playRpgSfx('console');
+      if (userId) {
+        saveCloudHeroProfile(userId, heroClassId, battleTag, gender);
+      }
+    },
+    [userId, heroClassId, battleTag]
   );
 
   const handleSaveBattleTag = useCallback(() => {
@@ -272,9 +341,9 @@ export const SpaceOdysseyGame: React.FC<SpaceOdysseyGameProps> = ({ user }) => {
     setBattleTag(cleaned);
     saveStoredBattleTag(cleaned, userId);
     if (userId) {
-      saveCloudHeroProfile(userId, heroClassId, cleaned);
+      saveCloudHeroProfile(userId, heroClassId, cleaned, officerGender);
     }
-  }, [tagDraft, userId, heroClassId]);
+  }, [tagDraft, userId, heroClassId, officerGender]);
 
   const toggleMute = () => {
     const next = !sfxMuted;
@@ -296,6 +365,8 @@ export const SpaceOdysseyGame: React.FC<SpaceOdysseyGameProps> = ({ user }) => {
     setScienceFreeScanUsed(false);
     setPalFeedback(null);
     setPalMood('awaiting');
+    setFlightMode(level === 8 ? 'warp' : level === 4 ? 'dock' : 'cruise');
+    triggerCockpitFx('boost');
     const targetMission = ODYSSEY_MISSIONS.find((m) => m.level === level);
     if (targetMission) {
       appendLog(
@@ -366,8 +437,10 @@ export const SpaceOdysseyGame: React.FC<SpaceOdysseyGameProps> = ({ user }) => {
       if (isFinalStep) {
         setMissionCleared(true);
         setPalMood('success');
+        setFlightMode('warp');
         playRpgSfx('warp');
         triggerFlash('warp');
+        triggerCockpitFx('warp');
         appendLog(
           'PAL-9000',
           currentMission.completionPalZh,
@@ -394,6 +467,7 @@ export const SpaceOdysseyGame: React.FC<SpaceOdysseyGameProps> = ({ user }) => {
       recordMasteredOdysseyTerm,
       updateAndPersistProgress,
       triggerFlash,
+      triggerCockpitFx,
       appendLog,
     ]
   );
@@ -405,6 +479,7 @@ export const SpaceOdysseyGame: React.FC<SpaceOdysseyGameProps> = ({ user }) => {
     // If mission already cleared or current step expects a screen decision, give helpful interactive feedback!
     if (missionCleared) {
       speakMandarin(cmd.zh, sfxMuted);
+      applyCommandFlightFx(cmd.id);
       setPalFeedback({
         zh: `仪表盘测试：「${cmd.zh}」(${cmd.en}) 响应正常。随时可以进入下一个星区。`,
         pinyin: `Yíbiǎopán cèshì: "${cmd.pinyin}" xiǎngyìng zhèngcháng.`,
@@ -431,6 +506,7 @@ export const SpaceOdysseyGame: React.FC<SpaceOdysseyGameProps> = ({ user }) => {
     // Current step expects a specific Chinese dashboard command!
     if (cmd.id === currentStep.requiredCommandId) {
       speakMandarin(cmd.zh, sfxMuted);
+      applyCommandFlightFx(cmd.id);
       const replyZh = currentStep.palSuccessZh || `指令「${cmd.zh}」执行成功。`;
       const replyPinyin = currentStep.palSuccessPinyin || cmd.pinyin;
       const replySr = currentStep.palSuccessSr || `Komanda „${cmd.sr}“ uspešno izvršena.`;
@@ -460,6 +536,7 @@ export const SpaceOdysseyGame: React.FC<SpaceOdysseyGameProps> = ({ user }) => {
       // Wrong Chinese button pressed — apply realistic Kubrick consequence + teach what the button means!
       playRpgSfx('alarm');
       triggerFlash('alert');
+      triggerCockpitFx('alert');
       setPalMood('alert');
       speakMandarin(cmd.zh, sfxMuted);
 
@@ -494,6 +571,7 @@ export const SpaceOdysseyGame: React.FC<SpaceOdysseyGameProps> = ({ user }) => {
     speakMandarin(option.zh, sfxMuted);
 
     if (option.isCorrect) {
+      triggerCockpitFx('radar');
       setPalFeedback({
         zh: option.palReplyZh,
         pinyin: option.palReplyPinyin,
@@ -510,6 +588,7 @@ export const SpaceOdysseyGame: React.FC<SpaceOdysseyGameProps> = ({ user }) => {
     } else {
       playRpgSfx('alarm');
       triggerFlash('alert');
+      triggerCockpitFx('alert');
       setPalMood('alert');
 
       const hullPenalty =
@@ -542,6 +621,7 @@ export const SpaceOdysseyGame: React.FC<SpaceOdysseyGameProps> = ({ user }) => {
     setHintRevealed(false);
     setPalFeedback(null);
     setPalMood('nominal');
+    setFlightMode('cruise');
     updateAndPersistProgress((prev) => ({
       ...prev,
       hull: 100,
@@ -706,14 +786,15 @@ export const SpaceOdysseyGame: React.FC<SpaceOdysseyGameProps> = ({ user }) => {
       </div>
 
       {/* ================================================================ */}
-      {/* PANORAMIC KUBRICK BRIDGE VIEWPORT (Focal Anchor)                 */}
+      {/* PANORAMIC LIVE KUBRICK BRIDGE VIEWPORT (Moving Space & Asteroids)*/}
       {/* ================================================================ */}
-      <div className="relative w-full h-[220px] sm:h-[270px] lg:h-[310px] overflow-hidden border-b border-slate-800 bg-black">
-        <img
-          src={kubrickCockpitImg}
-          alt="Discovery IX Kubrick-inspired spacecraft bridge viewport"
-          referrerPolicy="no-referrer"
-          className="h-full w-full object-cover object-[center_22%] select-none"
+      <div className="relative w-full h-[280px] sm:h-[340px] lg:h-[380px] overflow-hidden border-b border-slate-800 bg-black">
+        <SpaceCockpitViewport
+          orbitalBody={currentMission.orbitalBody}
+          flightMode={flightMode}
+          effectTrigger={cockpitFx}
+          hullPct={progress.hull}
+          className="absolute inset-0"
         />
 
         {/* Dynamic Feedback Scrim (Compositor-only opacity) */}
@@ -730,14 +811,26 @@ export const SpaceOdysseyGame: React.FC<SpaceOdysseyGameProps> = ({ user }) => {
           )}
         />
 
-        {/* Measured Contrast Scrim for Viewport Overlay */}
-        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#07090E] via-[#07090E]/35 to-black/35" />
+        {/* Light Bottom Edge Scrim so Center Space Window Stays Unobstructed */}
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#07090E]/90 via-transparent to-black/25" />
 
         {/* Top-Left Sector Telemetry Coordinate Overlay */}
         <div className="absolute top-3 left-4 right-4 flex items-start justify-between gap-4">
           <div className="bg-black/75 border border-slate-700/80 px-3.5 py-2 rounded-lg backdrop-blur-sm">
-            <div className="font-mono text-[11px] text-amber-400 tabular-nums">
-              {currentMission.sectorCode} · {currentMission.distanceLabel}
+            <div className="font-mono text-[11px] text-amber-400 tabular-nums flex flex-wrap items-center gap-x-2">
+              <span>{currentMission.sectorCode} · {currentMission.distanceLabel}</span>
+              <span className="text-slate-600" aria-hidden="true">|</span>
+              <span className="text-cyan-300">
+                {flightMode === 'warp'
+                  ? 'WARP · 0.42c'
+                  : flightMode === 'boost'
+                    ? 'IMPULSE · 62,800 km/h'
+                    : flightMode === 'dock'
+                      ? 'DOCKING · 1,400 km/h'
+                      : flightMode === 'evade'
+                        ? 'EVASIVE · 34,200 km/h'
+                        : 'CRUISE · 28,400 km/h'}
+              </span>
             </div>
             <div className="mt-0.5 flex flex-wrap items-baseline gap-2">
               <span className="text-base sm:text-xl font-bold text-white tracking-tight">
@@ -797,7 +890,7 @@ export const SpaceOdysseyGame: React.FC<SpaceOdysseyGameProps> = ({ user }) => {
           >
             <div className={cn('h-11 w-11 shrink-0 overflow-hidden rounded-lg border-2 bg-slate-900', activeOfficer.ringClass)}>
               <img
-                src={activeOfficer.portrait}
+                src={getOfficerPortrait(activeOfficer.id, officerGender)}
                 alt={activeOfficer.nameEn}
                 referrerPolicy="no-referrer"
                 className="h-full w-full object-cover object-top"
@@ -1630,8 +1723,8 @@ export const SpaceOdysseyGame: React.FC<SpaceOdysseyGameProps> = ({ user }) => {
               </div>
 
               <div className="p-5 space-y-5 overflow-y-auto">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-slate-800 bg-[#0F1524] p-3.5">
-                  <div className="flex-1">
+                <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 rounded-xl border border-slate-800 bg-[#0F1524] p-3.5">
+                  <div className="flex-1 min-w-[200px]">
                     <label className="block text-xs font-medium text-slate-400 mb-1">
                       Commander Callsign
                     </label>
@@ -1648,7 +1741,45 @@ export const SpaceOdysseyGame: React.FC<SpaceOdysseyGameProps> = ({ user }) => {
                       className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm font-semibold text-white outline-none focus:border-cyan-400"
                     />
                   </div>
-                  <div className="font-mono text-right">
+
+                  {/* Male / Female Starfleet Crew Toggle */}
+                  <div>
+                    <div className="text-xs font-medium text-slate-400 mb-1">
+                      Crew Roster · 军官形象
+                    </div>
+                    <div
+                      className="inline-flex items-center rounded-lg border border-slate-700 bg-slate-950 p-0.5"
+                      role="group"
+                      aria-label="Select male or female Starfleet officers"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => handleSelectOfficerGender('male')}
+                        className={cn(
+                          'px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer',
+                          officerGender === 'male'
+                            ? 'bg-[#F4F5F7] text-slate-950 font-semibold'
+                            : 'text-slate-400 hover:text-slate-100'
+                        )}
+                      >
+                        Male Officers · 男军官
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleSelectOfficerGender('female')}
+                        className={cn(
+                          'px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer',
+                          officerGender === 'female'
+                            ? 'bg-[#F4F5F7] text-slate-950 font-semibold'
+                            : 'text-slate-400 hover:text-slate-100'
+                        )}
+                      >
+                        Female Officers · 女军官
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="font-mono md:text-right">
                     <div className="text-[11px] text-slate-400">Current Starfleet Rank</div>
                     <div className="text-base font-bold text-amber-400 tabular-nums">
                       Lv.{officerLevelInfo.level} {officerLevelInfo.tierTitleEn} ({officerLevelInfo.tierTitleZh})
@@ -1673,8 +1804,8 @@ export const SpaceOdysseyGame: React.FC<SpaceOdysseyGameProps> = ({ user }) => {
                       >
                         <div className="relative aspect-square w-full overflow-hidden bg-black">
                           <img
-                            src={officer.portrait}
-                            alt={officer.nameEn}
+                            src={getOfficerPortrait(officer.id, officerGender)}
+                            alt={`${officerGender === 'male' ? 'Male' : 'Female'} ${officer.nameEn}`}
                             referrerPolicy="no-referrer"
                             className="h-full w-full object-cover object-top transition-transform duration-300 group-hover:scale-105"
                           />
