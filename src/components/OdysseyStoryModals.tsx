@@ -181,7 +181,7 @@ export const MissionIntroModal: React.FC<MissionIntroModalProps> = ({
                   }}
                   className="inline-flex items-center gap-2 rounded-lg bg-[#F4F5F7] hover:bg-white px-5 py-2.5 text-xs font-bold text-slate-950 transition-colors cursor-pointer"
                 >
-                  <span>Begin Sector {intro.level} · 开始任务</span>
+                  <span>Begin Sol {intro.level} · 开始任务</span>
                   <ChevronRight className="h-4 w-4" />
                 </button>
               </div>
@@ -266,10 +266,10 @@ export const CrewBiographiesModal: React.FC<CrewBiographiesModalProps> = ({
             <div className="flex items-center justify-between bg-[#F4F5F7] text-slate-950 px-5 py-3.5 border-b border-slate-300">
               <div>
                 <div className="font-mono text-[11px] font-semibold text-slate-600">
-                  Discovery IX Personnel Files · 船员传记与档案
+                  Ares-9 Mars Station Crew Files · 火星基地船员档案
                 </div>
                 <h3 className="text-lg font-bold tracking-tight">
-                  Bridge Crew Biographies & Active Officer
+                  Mars Crew Biographies & Active Officer
                 </h3>
               </div>
               <button

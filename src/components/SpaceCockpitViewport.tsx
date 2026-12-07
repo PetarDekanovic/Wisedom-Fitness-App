@@ -1,9 +1,10 @@
-import React, { useEffect, useRef } from 'react';
-import deepCosmosImg from '../assets/images/space_vista_deep_cosmos_1796504325304.jpg';
-import earthHorizonImg from '../assets/images/space_vista_earth_horizon_1796504327081.jpg';
-import distantGalaxyImg from '../assets/images/space_vista_distant_galaxy_1796504327552.jpg';
+import React, { useEffect, useRef, useState } from 'react';
+import marsDawnImg from '../assets/images/mars_window_dawn_1796669158451.jpg';
+import marsMiddayImg from '../assets/images/mars_window_midday_1796669160466.jpg';
+import marsDustImg from '../assets/images/mars_window_dust_1796669161216.jpg';
+import marsSunsetImg from '../assets/images/mars_window_sunset_1796669161477.jpg';
 
-export type SpaceVistaKind = 'earth_horizon' | 'deep_cosmos' | 'distant_galaxy';
+export type SpaceVistaKind = 'mars_dawn' | 'mars_midday' | 'mars_dust' | 'mars_sunset';
 export type CockpitFlightMode = 'cruise' | 'boost' | 'dock' | 'warp' | 'evade';
 
 export interface CockpitEffectTrigger {
@@ -19,37 +20,61 @@ interface SpaceCockpitViewportProps {
   className?: string;
 }
 
-interface StarPoint {
+interface MarsDustParticle {
   x: number;
   y: number;
-  z: number;
-  prevZ: number;
-  radius: number;
+  vx: number;
+  vy: number;
+  size: number;
+  alpha: number;
   tint: string;
-  twinklePhase: number;
 }
 
-interface ProbeBeacon {
-  x: number;
-  y: number;
-  z: number;
-  active: boolean;
+interface MarsVistaSlide {
+  id: SpaceVistaKind;
+  src: string;
+  alt: string;
+  labelEn: string;
+  labelZh: string;
+  tempLabel: string;
 }
 
-const VISTA_IMAGES: Record<SpaceVistaKind, { src: string; alt: string }> = {
-  earth_horizon: {
-    src: earthHorizonImg,
-    alt: 'Photorealistic view of deep starry space with a distant sunlit Earth crescent on the horizon',
+export const MARS_WINDOW_SLIDES: MarsVistaSlide[] = [
+  {
+    id: 'mars_dawn',
+    src: marsDawnImg,
+    alt: 'Photorealistic view through Mars station window at dawn across rust-red mesas and distant white research dome',
+    labelEn: 'Martian Dawn',
+    labelZh: '火星黎明',
+    tempLabel: '-68°C',
   },
-  deep_cosmos: {
-    src: deepCosmosImg,
-    alt: 'Photorealistic deep interstellar cosmos with the Milky Way starlight band across pitch-black space',
+  {
+    id: 'mars_midday',
+    src: marsMiddayImg,
+    alt: 'Photorealistic midday view through Mars station window across sunlit red crater plains, rover tracks, and canyon cliffs',
+    labelEn: 'Midday Canyon',
+    labelZh: '正午峡谷',
+    tempLabel: '-19°C',
   },
-  distant_galaxy: {
-    src: distantGalaxyImg,
-    alt: 'Photorealistic deep space horizon featuring a luminous distant spiral galaxy and crisp starfield',
+  {
+    id: 'mars_dust',
+    src: marsDustImg,
+    alt: 'Photorealistic late afternoon view through Mars station window with golden-amber dust breeze drifting past glowing outpost dome',
+    labelEn: 'Dust Breeze',
+    labelZh: '沙尘微风',
+    tempLabel: '-34°C',
   },
-};
+  {
+    id: 'mars_sunset',
+    src: marsSunsetImg,
+    alt: 'Photorealistic rare blue Martian sunset seen from Mars station window with pale blue sun sinking behind red mountain ridges',
+    labelEn: 'Blue Sunset',
+    labelZh: '火星蓝日落',
+    tempLabel: '-74°C',
+  },
+];
+
+const SLIDE_DURATION_MS = 13000;
 
 export const SpaceCockpitViewport: React.FC<SpaceCockpitViewportProps> = ({
   vista,
@@ -60,63 +85,74 @@ export const SpaceCockpitViewport: React.FC<SpaceCockpitViewportProps> = ({
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
-  const backdropRef = useRef<HTMLImageElement | null>(null);
 
-  const flightModeRef = useRef(flightMode);
+  const initialIdx = Math.max(
+    0,
+    MARS_WINDOW_SLIDES.findIndex((s) => s.id === vista)
+  );
+  const [activeSlideIdx, setActiveSlideIdx] = useState<number>(initialIdx);
+  const [isPaused, setIsPaused] = useState<boolean>(false);
+
   const hullPctRef = useRef(hullPct);
+  const activeVistaRef = useRef<SpaceVistaKind>(MARS_WINDOW_SLIDES[initialIdx].id);
 
   const fxRef = useRef({
     shieldAlpha: 0,
     radarProgress: -1,
     alertAlpha: 0,
-    warpBoost: 0,
-    bankTarget: 0,
-    bankCurrent: 0,
-    probe: { x: 0, y: 110, z: 36, active: false } as ProbeBeacon,
+    warmGlowAlpha: 0,
   });
 
+  // Sync starting slide whenever mission vista changes
   useEffect(() => {
-    flightModeRef.current = flightMode;
-  }, [flightMode]);
+    const idx = MARS_WINDOW_SLIDES.findIndex((s) => s.id === vista);
+    if (idx >= 0) {
+      setActiveSlideIdx(idx);
+    }
+  }, [vista]);
+
+  useEffect(() => {
+    activeVistaRef.current = MARS_WINDOW_SLIDES[activeSlideIdx]?.id || 'mars_dawn';
+  }, [activeSlideIdx]);
 
   useEffect(() => {
     hullPctRef.current = hullPct;
   }, [hullPct]);
 
+  // Smooth continuous loop across the 4 photorealistic Mars window views
+  useEffect(() => {
+    if (isPaused) return;
+    const timer = window.setInterval(() => {
+      setActiveSlideIdx((prev) => (prev + 1) % MARS_WINDOW_SLIDES.length);
+    }, SLIDE_DURATION_MS);
+    return () => window.clearInterval(timer);
+  }, [isPaused]);
+
+  // Subtle exterior window feedback on station actions (scan sweep, seal pulse, warm light, alert rim)
   useEffect(() => {
     if (!effectTrigger) return;
     const fx = fxRef.current;
     switch (effectTrigger.type) {
       case 'shield':
-        fx.shieldAlpha = 1;
+      case 'dock':
+        fx.shieldAlpha = 0.85;
         break;
       case 'radar':
+      case 'probe':
         fx.radarProgress = 0;
         break;
-      case 'probe':
-        fx.probe = { x: 0, y: 115, z: 32, active: true };
-        break;
-      case 'warp':
-        fx.warpBoost = 1.75;
-        break;
       case 'boost':
-        fx.warpBoost = 0.85;
-        break;
+      case 'warp':
       case 'evade':
-        fx.bankTarget = fx.bankTarget >= 0 ? -1 : 1;
-        window.setTimeout(() => {
-          fxRef.current.bankTarget = 0;
-        }, 1400);
+        fx.warmGlowAlpha = 0.85;
         break;
       case 'alert':
         fx.alertAlpha = 1;
         break;
-      case 'dock':
-        fx.warpBoost = -0.35;
-        break;
     }
   }, [effectTrigger]);
 
+  // Subtle Martian atmospheric dust motes & optical window overlays (NO random flying stars)
   useEffect(() => {
     const canvas = canvasRef.current;
     const container = containerRef.current;
@@ -146,186 +182,102 @@ export const SpaceCockpitViewport: React.FC<SpaceCockpitViewportProps> = ({
     const resizeObserver = new ResizeObserver(resize);
     resizeObserver.observe(container);
 
-    // Photorealistic pinpoint starfield (realistic astronomical blackbody color temperatures)
-    const STAR_COUNT = 240;
-    const starTints = [
-      '255, 255, 255',
-      '240, 246, 255',
-      '214, 232, 255',
-      '255, 245, 230',
-      '255, 231, 200',
-    ];
-
-    const stars: StarPoint[] = Array.from({ length: STAR_COUNT }, () => {
-      const z = 50 + Math.random() * 1550;
-      return {
-        x: (Math.random() - 0.5) * 2200,
-        y: (Math.random() - 0.5) * 1150,
-        z,
-        prevZ: z,
-        radius: 0.45 + Math.random() * 1.15,
-        tint: starTints[Math.floor(Math.random() * starTints.length)],
-        twinklePhase: Math.random() * Math.PI * 2,
-      };
-    });
+    const dustTints = ['235, 178, 134', '214, 148, 102', '246, 214, 184', '196, 128, 88'];
+    const particles: MarsDustParticle[] = Array.from({ length: 42 }, () => ({
+      x: Math.random() * width,
+      y: height * 0.25 + Math.random() * height * 0.72,
+      vx: 10 + Math.random() * 26,
+      vy: (Math.random() - 0.5) * 4,
+      size: 0.9 + Math.random() * 2.1,
+      alpha: 0.08 + Math.random() * 0.2,
+      tint: dustTints[Math.floor(Math.random() * dustTints.length)],
+    }));
 
     let rafId = 0;
     let lastTime = performance.now();
-    let elapsed = 0;
 
     const drawFrame = (now: number) => {
       const dt = Math.min(0.05, (now - lastTime) / 1000);
       lastTime = now;
-      const motionScale = prefersReducedMotion ? 0.08 : 1;
-      elapsed += dt * motionScale;
 
       const fx = fxRef.current;
-      const mode = flightModeRef.current;
-
-      // Smoothly decay transient impulse boosts & banking
-      fx.warpBoost += (0 - fx.warpBoost) * Math.min(1, dt * 1.25);
-      fx.bankCurrent += (fx.bankTarget - fx.bankCurrent) * Math.min(1, dt * 2.8);
-      if (fx.shieldAlpha > 0) fx.shieldAlpha = Math.max(0, fx.shieldAlpha - dt * 0.58);
-      if (fx.alertAlpha > 0) fx.alertAlpha = Math.max(0, fx.alertAlpha - dt * 1.15);
+      if (fx.shieldAlpha > 0) fx.shieldAlpha = Math.max(0, fx.shieldAlpha - dt * 0.55);
+      if (fx.alertAlpha > 0) fx.alertAlpha = Math.max(0, fx.alertAlpha - dt * 1.1);
+      if (fx.warmGlowAlpha > 0) fx.warmGlowAlpha = Math.max(0, fx.warmGlowAlpha - dt * 0.6);
       if (fx.radarProgress >= 0) {
-        fx.radarProgress += dt * 0.65;
-        if (fx.radarProgress > 1.25) fx.radarProgress = -1;
+        fx.radarProgress += dt * 0.62;
+        if (fx.radarProgress > 1.2) fx.radarProgress = -1;
       }
 
-      // Subtle photorealistic slow deep-space camera push & drift on the real space photograph
-      const backdropEl = backdropRef.current;
-      if (backdropEl && !prefersReducedMotion) {
-        const slowZoom = 1.07 + 0.045 * Math.sin(elapsed * 0.045) + Math.max(0, fx.warpBoost) * 0.06;
-        const driftX = Math.sin(elapsed * 0.032) * 14 - fx.bankCurrent * 24;
-        const driftY = Math.cos(elapsed * 0.025) * 8;
-        const rollDeg = fx.bankCurrent * 2.4 + Math.sin(elapsed * 0.04) * 0.35;
-        backdropEl.style.transform = `translate3d(${driftX.toFixed(2)}px, ${driftY.toFixed(2)}px, 0) scale(${slowZoom.toFixed(4)}) rotate(${rollDeg.toFixed(2)}deg)`;
-      }
-
-      // Clear transparent canvas (photorealistic space image sits directly behind)
       ctx.clearRect(0, 0, width, height);
 
-      // Forward star parallax speed — calm & majestic during cruise, streaks only during boost/warp
-      const baseSpeed =
-        mode === 'warp'
-          ? 640
-          : mode === 'boost'
-            ? 320
-            : mode === 'dock'
-              ? 42
-              : 105;
-      const effectiveSpeed = Math.max(25, (baseSpeed + fx.warpBoost * 540) * motionScale);
+      const isDusty = activeVistaRef.current === 'mars_dust';
+      const windMult = prefersReducedMotion ? 0 : isDusty ? 2.4 : 0.75;
 
-      const cx = width * 0.5 + fx.bankCurrent * 26;
-      const cy = height * 0.48;
-      const focal = Math.max(320, width * 0.48);
-
-      // 1. Photorealistic moving 3D foreground star parallax (no asteroids, no cartoon planets)
-      ctx.save();
-      ctx.translate(cx, cy);
-      ctx.rotate(fx.bankCurrent * 0.032);
-      ctx.translate(-cx, -cy);
-
-      const isHighVelocity = effectiveSpeed > 260;
-
-      for (let i = 0; i < stars.length; i++) {
-        const s = stars[i];
-        s.prevZ = s.z;
-        s.z -= effectiveSpeed * dt;
-        if (s.z <= 18) {
-          s.x = (Math.random() - 0.5) * 2200;
-          s.y = (Math.random() - 0.5) * 1150;
-          s.z = 1420 + Math.random() * 200;
-          s.prevZ = s.z;
-        }
-
-        const sx = cx + (s.x / s.z) * focal;
-        const sy = cy + (s.y / s.z) * focal;
-
-        if (sx < -24 || sx > width + 24 || sy < -24 || sy > height + 24) continue;
-
-        const depthFactor = Math.min(1, Math.max(0.12, 1 - s.z / 1550));
-        const twinkle = 0.85 + 0.15 * Math.sin(elapsed * 2.2 + s.twinklePhase);
-        const alpha = depthFactor * twinkle;
-
-        if (isHighVelocity) {
-          const trailZ = s.prevZ + effectiveSpeed * 0.028;
-          const px = cx + (s.x / trailZ) * focal;
-          const py = cy + (s.y / trailZ) * focal;
-          ctx.strokeStyle = `rgba(${s.tint}, ${(alpha * 0.85).toFixed(3)})`;
-          ctx.lineWidth = s.radius * (0.55 + depthFactor * 0.85);
-          ctx.beginPath();
-          ctx.moveTo(px, py);
-          ctx.lineTo(sx, sy);
-          ctx.stroke();
-        } else {
-          // Crisp optical pinpoint star with faint atmospheric bloom on close stars
-          const r = s.radius * (0.5 + depthFactor * 0.9);
-          ctx.fillStyle = `rgba(${s.tint}, ${alpha.toFixed(3)})`;
-          ctx.beginPath();
-          ctx.arc(sx, sy, r, 0, Math.PI * 2);
-          ctx.fill();
-
-          if (depthFactor > 0.72 && r > 1.05) {
-            ctx.fillStyle = `rgba(${s.tint}, ${(alpha * 0.22).toFixed(3)})`;
-            ctx.beginPath();
-            ctx.arc(sx, sy, r * 2.6, 0, Math.PI * 2);
-            ctx.fill();
+      // 1. Delicate Martian surface dust drifting gently past the exterior glass
+      if (!prefersReducedMotion) {
+        for (let i = 0; i < particles.length; i++) {
+          const p = particles[i];
+          p.x += p.vx * windMult * dt;
+          p.y += p.vy * dt;
+          if (p.x > width + 20) {
+            p.x = -20;
+            p.y = height * 0.22 + Math.random() * height * 0.75;
           }
+          if (p.y < height * 0.15 || p.y > height) {
+            p.vy = -p.vy;
+          }
+
+          const effectiveAlpha = isDusty ? Math.min(0.38, p.alpha * 1.75) : p.alpha * 0.7;
+          ctx.fillStyle = `rgba(${p.tint}, ${effectiveAlpha.toFixed(3)})`;
+          ctx.beginPath();
+          ctx.ellipse(
+            p.x,
+            p.y,
+            p.size * (isDusty ? 3.2 : 1.4),
+            p.size * 0.7,
+            0.05,
+            0,
+            Math.PI * 2
+          );
+          ctx.fill();
         }
       }
 
-      // 2. Active Probe Launch Beacon (realistic pinpoint thruster receding into deep space)
-      if (fx.probe.active) {
-        fx.probe.z += 480 * dt;
-        const pScale = focal / Math.max(24, fx.probe.z);
-        const px = cx + fx.probe.x * pScale;
-        const py = cy + fx.probe.y * pScale;
-        const tailScale = focal / Math.max(24, fx.probe.z - 45);
-        const tx = cx + fx.probe.x * tailScale;
-        const ty = cy + fx.probe.y * tailScale;
+      const cx = width * 0.5;
+      const cy = height * 0.5;
 
-        ctx.strokeStyle = 'rgba(186, 230, 253, 0.85)';
-        ctx.lineWidth = Math.max(1.2, 3.2 * pScale);
-        ctx.beginPath();
-        ctx.moveTo(tx, ty);
-        ctx.lineTo(px, py);
-        ctx.stroke();
-
-        ctx.fillStyle = '#FFFFFF';
-        ctx.beginPath();
-        ctx.arc(px, py, Math.max(1.6, 4.2 * pScale), 0, Math.PI * 2);
-        ctx.fill();
-
-        if (fx.probe.z > 1400) {
-          fx.probe.active = false;
-        }
-      }
-
-      ctx.restore();
-
-      // 3. Delicate Radar Telemetry Sweep Arc
+      // 2. Subtle Station Sensor Sweep Ring (when checking telemetry / comms / radar)
       if (fx.radarProgress >= 0) {
-        const radius = fx.radarProgress * Math.max(width, height) * 0.65;
-        ctx.strokeStyle = `rgba(56, 189, 248, ${Math.max(0, 0.52 - fx.radarProgress * 0.44)})`;
+        const radius = fx.radarProgress * Math.max(width, height) * 0.58;
+        ctx.strokeStyle = `rgba(56, 189, 248, ${Math.max(0, 0.45 - fx.radarProgress * 0.38)})`;
         ctx.lineWidth = 1.5;
         ctx.beginPath();
         ctx.arc(cx, cy, radius, 0, Math.PI * 2);
         ctx.stroke();
       }
 
-      // 4. Translucent Electromagnetic Shield Shimmer
+      // 3. Translucent Habitat Pressure-Seal Shimmer (airlock seal / hull check)
       if (fx.shieldAlpha > 0) {
-        const sGrad = ctx.createRadialGradient(cx, cy, width * 0.16, cx, cy, width * 0.62);
-        sGrad.addColorStop(0, `rgba(14, 165, 233, ${fx.shieldAlpha * 0.03})`);
-        sGrad.addColorStop(0.72, `rgba(56, 189, 248, ${fx.shieldAlpha * 0.14})`);
-        sGrad.addColorStop(1, `rgba(125, 211, 252, ${fx.shieldAlpha * 0.28})`);
+        const sGrad = ctx.createRadialGradient(cx, cy, width * 0.2, cx, cy, width * 0.64);
+        sGrad.addColorStop(0, 'rgba(56, 189, 248, 0)');
+        sGrad.addColorStop(0.75, `rgba(56, 189, 248, ${fx.shieldAlpha * 0.11})`);
+        sGrad.addColorStop(1, `rgba(125, 211, 252, ${fx.shieldAlpha * 0.22})`);
         ctx.fillStyle = sGrad;
         ctx.fillRect(0, 0, width, height);
       }
 
-      // 5. Subtle Red Perimeter Alert Glow
-      const warningIntensity = Math.max(fx.alertAlpha * 0.42, hullPctRef.current <= 30 ? 0.16 : 0);
+      // 4. Warm Interior Habitat Illumination Pulse (lights on, heater, crew awakening)
+      if (fx.warmGlowAlpha > 0) {
+        const wGrad = ctx.createRadialGradient(cx, cy, width * 0.18, cx, cy, width * 0.65);
+        wGrad.addColorStop(0, `rgba(251, 191, 36, ${fx.warmGlowAlpha * 0.05})`);
+        wGrad.addColorStop(1, `rgba(245, 158, 11, ${fx.warmGlowAlpha * 0.18})`);
+        ctx.fillStyle = wGrad;
+        ctx.fillRect(0, 0, width, height);
+      }
+
+      // 5. Subtle Red Perimeter Warning Glow
+      const warningIntensity = Math.max(fx.alertAlpha * 0.38, hullPctRef.current <= 30 ? 0.14 : 0);
       if (warningIntensity > 0.01) {
         const aGrad = ctx.createRadialGradient(cx, cy, width * 0.28, cx, cy, width * 0.64);
         aGrad.addColorStop(0, 'rgba(225, 29, 72, 0)');
@@ -345,37 +297,48 @@ export const SpaceCockpitViewport: React.FC<SpaceCockpitViewportProps> = ({
     };
   }, []);
 
-  const currentVista = VISTA_IMAGES[vista] || VISTA_IMAGES.deep_cosmos;
+  const currentSlide = MARS_WINDOW_SLIDES[activeSlideIdx] || MARS_WINDOW_SLIDES[0];
 
   return (
-    <div ref={containerRef} className={className}>
-      {/* Layer 1: Photorealistic 70mm NASA/IMAX Deep Space Photograph with Smooth Forward Drift */}
-      <img
-        ref={backdropRef}
-        src={currentVista.src}
-        alt={currentVista.alt}
-        referrerPolicy="no-referrer"
-        className="pointer-events-none absolute inset-0 h-full w-full object-cover will-change-transform select-none transition-opacity duration-700"
-        style={{ transform: 'scale(1.08)' }}
-      />
+    <div ref={containerRef} className={className} data-flight-mode={flightMode}>
+      {/* Layer 1: Looping Photorealistic Mars Landscape Stack (Silky 2s Crossfade) */}
+      <div className="pointer-events-none absolute inset-0 overflow-hidden bg-[#1A0E0A]">
+        {MARS_WINDOW_SLIDES.map((slide, idx) => {
+          const isCurrent = idx === activeSlideIdx;
+          return (
+            <img
+              key={slide.id}
+              src={slide.src}
+              alt={slide.alt}
+              referrerPolicy="no-referrer"
+              className="absolute inset-0 h-full w-full object-cover select-none will-change-transform"
+              style={{
+                opacity: isCurrent ? 1 : 0,
+                transform: isCurrent ? 'scale(1.045) translate3d(0px, 0px, 0)' : 'scale(1.0) translate3d(-6px, 0px, 0)',
+                transition: 'opacity 2200ms ease-in-out, transform 13000ms ease-out',
+              }}
+            />
+          );
+        })}
+      </div>
 
-      {/* Layer 2: Live 60fps Moving 3D Starlight Parallax & Spacecraft Command Optics */}
+      {/* Layer 2: Subtle Martian Atmospheric Dust Breeze & Optical Window Feedback */}
       <canvas
         ref={canvasRef}
         className="pointer-events-none absolute inset-0 block h-full w-full"
-        aria-label="Live Discovery IX cockpit viewport moving through deep space"
+        aria-label="Live panoramic observation window overlooking the Martian landscape"
       />
 
-      {/* Layer 3: Ultra-Subtle Curved Canopy Glass Sheen */}
+      {/* Layer 3: Subtle Double-Pane Pressurized Window Shadow & Glass Sheen */}
       <div
         className="pointer-events-none absolute inset-0"
         style={{
           background:
-            'radial-gradient(ellipse at 50% 42%, rgba(255,255,255,0) 56%, rgba(3,7,18,0.52) 100%)',
+            'radial-gradient(ellipse at 50% 48%, rgba(255,255,255,0) 58%, rgba(8,10,16,0.52) 100%)',
         }}
       />
 
-      {/* Layer 4: Sleek Photorealistic Kubrick Discovery-One Cockpit Window Frame (92%+ Unobstructed Space) */}
+      {/* Layer 4: Photorealistic Pressurized Mars Habitat Observation Window Frame (90%+ Unobstructed View) */}
       <svg
         viewBox="0 0 1440 500"
         preserveAspectRatio="none"
@@ -383,58 +346,92 @@ export const SpaceCockpitViewport: React.FC<SpaceCockpitViewportProps> = ({
         aria-hidden="true"
       >
         <defs>
-          <linearGradient id="cockpitTitaniumTop" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#1E293B" />
-            <stop offset="65%" stopColor="#0F172A" />
-            <stop offset="100%" stopColor="#020617" />
+          <linearGradient id="marsHullTop" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#1E242E" />
+            <stop offset="60%" stopColor="#11161F" />
+            <stop offset="100%" stopColor="#070A0F" />
           </linearGradient>
-          <linearGradient id="cockpitIvoryLeft" x1="0" y1="0" x2="1" y2="0">
-            <stop offset="0%" stopColor="#CBD5E1" stopOpacity="0.92" />
-            <stop offset="48%" stopColor="#E2E8F0" stopOpacity="0.82" />
-            <stop offset="85%" stopColor="#334155" stopOpacity="0.92" />
-            <stop offset="100%" stopColor="#020617" stopOpacity="0.98" />
+          <linearGradient id="marsBulkheadLeft" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%" stopColor="#D8DCE3" stopOpacity="0.96" />
+            <stop offset="46%" stopColor="#E6E9EE" stopOpacity="0.92" />
+            <stop offset="82%" stopColor="#3B4454" stopOpacity="0.95" />
+            <stop offset="100%" stopColor="#0A0D14" stopOpacity="0.98" />
           </linearGradient>
-          <linearGradient id="cockpitIvoryRight" x1="1" y1="0" x2="0" y2="0">
-            <stop offset="0%" stopColor="#CBD5E1" stopOpacity="0.92" />
-            <stop offset="48%" stopColor="#E2E8F0" stopOpacity="0.82" />
-            <stop offset="85%" stopColor="#334155" stopOpacity="0.92" />
-            <stop offset="100%" stopColor="#020617" stopOpacity="0.98" />
+          <linearGradient id="marsBulkheadRight" x1="1" y1="0" x2="0" y2="0">
+            <stop offset="0%" stopColor="#D8DCE3" stopOpacity="0.96" />
+            <stop offset="46%" stopColor="#E6E9EE" stopOpacity="0.92" />
+            <stop offset="82%" stopColor="#3B4454" stopOpacity="0.95" />
+            <stop offset="100%" stopColor="#0A0D14" stopOpacity="0.98" />
           </linearGradient>
-          <linearGradient id="glassGlint" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.06" />
-            <stop offset="30%" stopColor="#FFFFFF" stopOpacity="0" />
-            <stop offset="100%" stopColor="#94A3B8" stopOpacity="0.03" />
+          <linearGradient id="marsGlassSheen" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.09" />
+            <stop offset="28%" stopColor="#FFFFFF" stopOpacity="0" />
+            <stop offset="80%" stopColor="#FDE68A" stopOpacity="0.02" />
+            <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0.05" />
           </linearGradient>
         </defs>
 
-        {/* Subtle diagonal glass reflection */}
-        <polygon points="80,26 1360,26 1380,470 60,470" fill="url(#glassGlint)" />
+        {/* Subtle interior optical glass glint */}
+        <polygon points="74,24 1366,24 1384,476 56,476" fill="url(#marsGlassSheen)" />
 
-        {/* Slim Kubrick white-and-titanium outer left cockpit pillar */}
-        <path d="M 0,0 L 76,0 L 34,92 L 34,405 L 70,500 L 0,500 Z" fill="url(#cockpitIvoryLeft)" />
-        <path d="M 76,0 L 84,0 L 42,94 L 42,403 L 78,500 L 70,500 L 34,405 L 34,92 Z" fill="#020617" />
+        {/* Left curved ceramic-white Mars station pressurized bulkhead wall */}
+        <path d="M 0,0 L 82,0 L 40,78 L 40,420 L 76,500 L 0,500 Z" fill="url(#marsBulkheadLeft)" />
+        <path d="M 82,0 L 90,0 L 48,80 L 48,418 L 84,500 L 76,500 L 40,420 L 40,78 Z" fill="#0B0F17" />
+        {/* Recessed bulkhead bolts left */}
+        <circle cx="20" cy="96" r="3" fill="#475569" opacity="0.6" />
+        <circle cx="20" cy="250" r="3" fill="#475569" opacity="0.6" />
+        <circle cx="20" cy="404" r="3" fill="#475569" opacity="0.6" />
 
-        {/* Slim Kubrick white-and-titanium outer right cockpit pillar (symmetrical) */}
-        <path d="M 1440,0 L 1364,0 L 1406,92 L 1406,405 L 1370,500 L 1440,500 Z" fill="url(#cockpitIvoryRight)" />
-        <path d="M 1364,0 L 1356,0 L 1398,94 L 1398,403 L 1362,500 L 1370,500 L 1406,405 L 1406,92 Z" fill="#020617" />
+        {/* Right curved ceramic-white Mars station pressurized bulkhead wall */}
+        <path d="M 1440,0 L 1358,0 L 1400,78 L 1400,420 L 1364,500 L 1440,500 Z" fill="url(#marsBulkheadRight)" />
+        <path d="M 1358,0 L 1350,0 L 1392,80 L 1392,418 L 1356,500 L 1364,500 L 1400,420 L 1400,78 Z" fill="#0B0F17" />
+        {/* Recessed bulkhead bolts right */}
+        <circle cx="1420" cy="96" r="3" fill="#475569" opacity="0.6" />
+        <circle cx="1420" cy="250" r="3" fill="#475569" opacity="0.6" />
+        <circle cx="1420" cy="404" r="3" fill="#475569" opacity="0.6" />
 
-        {/* Slim upper cockpit canopy brow with subtle recessed cabin light slits */}
-        <path d="M 74,0 L 1366,0 L 1326,24 L 114,24 Z" fill="url(#cockpitTitaniumTop)" />
-        <rect x="580" y="7" width="64" height="4" rx="2" fill="#E2E8F0" opacity="0.55" />
-        <rect x="688" y="7" width="64" height="4" rx="2" fill="#E2E8F0" opacity="0.55" />
-        <rect x="796" y="7" width="64" height="4" rx="2" fill="#E2E8F0" opacity="0.55" />
+        {/* Upper observation window pressurized header beam with warm cabin strips */}
+        <path d="M 80,0 L 1360,0 L 1326,24 L 114,24 Z" fill="url(#marsHullTop)" />
+        <rect x="572" y="7" width="70" height="4" rx="2" fill="#FEF3C7" opacity="0.55" />
+        <rect x="685" y="7" width="70" height="4" rx="2" fill="#FEF3C7" opacity="0.55" />
+        <rect x="798" y="7" width="70" height="4" rx="2" fill="#FEF3C7" opacity="0.55" />
         <line x1="114" y1="24" x2="1326" y2="24" stroke="#334155" strokeWidth="1.2" opacity="0.7" />
 
-        {/* Razor-thin angled spacecraft canopy mullions (gives authentic cockpit depth without blocking space) */}
-        <line x1="315" y1="24" x2="275" y2="500" stroke="#020617" strokeWidth="5" opacity="0.78" />
-        <line x1="315" y1="24" x2="275" y2="500" stroke="#64748B" strokeWidth="1" opacity="0.35" />
-        <line x1="1125" y1="24" x2="1165" y2="500" stroke="#020617" strokeWidth="5" opacity="0.78" />
-        <line x1="1125" y1="24" x2="1165" y2="500" stroke="#64748B" strokeWidth="1" opacity="0.35" />
+        {/* Slim vertical thermal-glass window dividers (realistic Mars habitat panoramic bay) */}
+        <line x1="365" y1="24" x2="345" y2="478" stroke="#090C12" strokeWidth="6" opacity="0.72" />
+        <line x1="365" y1="24" x2="345" y2="478" stroke="#94A3B8" strokeWidth="1" opacity="0.32" />
+        <line x1="1075" y1="24" x2="1095" y2="478" stroke="#090C12" strokeWidth="6" opacity="0.72" />
+        <line x1="1075" y1="24" x2="1095" y2="478" stroke="#94A3B8" strokeWidth="1" opacity="0.32" />
 
-        {/* Subtle matte dark dashboard coaming lip along bottom edge */}
-        <path d="M 66,500 L 96,478 L 1344,478 L 1374,500 Z" fill="#07090E" opacity="0.96" />
-        <line x1="96" y1="478" x2="1344" y2="478" stroke="#334155" strokeWidth="1.2" opacity="0.7" />
+        {/* Bottom pressurized sill / habitat window ledge */}
+        <path d="M 74,500 L 98,476 L 1342,476 L 1366,500 Z" fill="#0B0E15" opacity="0.96" />
+        <line x1="98" y1="476" x2="1342" y2="476" stroke="#475569" strokeWidth="1.2" opacity="0.7" />
       </svg>
+
+      {/* Subtle Top-Right Mars Window Loop Selector (Auto-loops + Click to switch view) */}
+      <div className="absolute top-3.5 right-6 sm:right-10 flex items-center gap-2">
+        <button
+          type="button"
+          onClick={() => setActiveSlideIdx((prev) => (prev + 1) % MARS_WINDOW_SLIDES.length)}
+          title="Switch Mars station window view"
+          className="inline-flex items-center gap-1.5 rounded-lg bg-black/55 hover:bg-black/75 border border-white/15 px-2.5 py-1 font-mono text-[11px] text-amber-100 backdrop-blur-sm transition-colors cursor-pointer whitespace-nowrap"
+        >
+          <span>{currentSlide.labelZh}</span>
+          <span className="text-slate-400" aria-hidden="true">·</span>
+          <span className="text-slate-200">{currentSlide.labelEn}</span>
+          <span className="hidden sm:inline text-slate-400" aria-hidden="true">·</span>
+          <span className="hidden sm:inline text-amber-300 tabular-nums">{currentSlide.tempLabel}</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setIsPaused((p) => !p)}
+          aria-label={isPaused ? 'Resume Mars window view loop' : 'Pause Mars window view loop'}
+          className="rounded-lg bg-black/55 hover:bg-black/75 border border-white/15 px-2 py-1 font-mono text-[10px] text-slate-300 backdrop-blur-sm transition-colors cursor-pointer whitespace-nowrap"
+        >
+          {isPaused ? 'Loop Off' : 'Loop On'}
+        </button>
+      </div>
     </div>
   );
 };

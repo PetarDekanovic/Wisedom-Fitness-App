@@ -569,10 +569,10 @@ export const SpaceOdysseyGame: React.FC<SpaceOdysseyGameProps> = ({ user }) => {
       {/* ================================================================== */}
       <div className="border-b border-slate-800/90 bg-[#0A0E17] px-4 py-2.5 sm:px-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          {/* Vessel Title + Sector Jump Numbers (1-8) */}
+          {/* Station Title + Sol Jump Numbers (1-8) */}
           <div className="flex flex-wrap items-center gap-3">
             <h1 className="text-sm sm:text-base font-bold tracking-tight text-white whitespace-nowrap shrink-0">
-              Discovery IX · 探索九号
+              Ares-9 Mars Station · 火星九号基地
             </h1>
 
             <div className="flex items-center gap-1 overflow-x-auto no-scrollbar">
@@ -599,21 +599,21 @@ export const SpaceOdysseyGame: React.FC<SpaceOdysseyGameProps> = ({ user }) => {
                     )}
                   >
                     {!unlocked ? <Lock className="h-2.5 w-2.5" /> : completed ? <Check className="h-2.5 w-2.5" /> : null}
-                    <span>{m.level}</span>
+                    <span>Sol {m.level}</span>
                   </button>
                 );
               })}
             </div>
           </div>
 
-          {/* Compact Inline Telemetry (Zero Pill Clutter) */}
+          {/* Compact Inline Mars Station Telemetry */}
           <div className="hidden xl:flex items-center gap-4 font-mono text-xs tabular-nums text-slate-400">
             <span>
-              船体 <strong className={getMetricTone(progress.hull)}>{progress.hull}%</strong>
+              舱体 <strong className={getMetricTone(progress.hull)}>{progress.hull}%</strong>
             </span>
             <span className="text-slate-700" aria-hidden="true">·</span>
             <span>
-              能源 <strong className={getMetricTone(progress.energy)}>{progress.energy}%</strong>
+              电力 <strong className={getMetricTone(progress.energy)}>{progress.energy}%</strong>
             </span>
             <span className="text-slate-700" aria-hidden="true">·</span>
             <span>
@@ -711,22 +711,16 @@ export const SpaceOdysseyGame: React.FC<SpaceOdysseyGameProps> = ({ user }) => {
           className="absolute inset-0"
         />
 
-        {/* Minimal Floating Top-Left Coordinates (Unobtrusive) */}
-        <div className="pointer-events-none absolute top-4 left-6 sm:left-10 flex items-center gap-2 font-mono text-[11px] text-slate-200/90 drop-shadow-[0_1px_6px_rgba(0,0,0,0.9)]">
+        {/* Minimal Floating Top-Left Mars Station Coordinates & Cryo Pod Status */}
+        <div className="pointer-events-none absolute top-4 left-6 sm:left-10 flex items-center gap-2 font-mono text-[11px] text-slate-200/95 drop-shadow-[0_1px_6px_rgba(0,0,0,0.95)]">
           <span className="text-amber-300 font-semibold">{currentMission.sectorCode}</span>
-          <span className="text-slate-500" aria-hidden="true">/</span>
+          <span className="text-slate-400" aria-hidden="true">/</span>
           <span className="font-sans font-semibold text-white">{currentMission.titleZh}</span>
-          <span className="hidden sm:inline text-slate-500" aria-hidden="true">·</span>
-          <span className="hidden sm:inline text-cyan-300 tabular-nums">
-            {flightMode === 'warp'
-              ? 'WARP 0.42c'
-              : flightMode === 'boost'
-                ? 'IMPULSE 62,800 km/h'
-                : flightMode === 'dock'
-                  ? 'DOCKING 1,400 km/h'
-                  : flightMode === 'evade'
-                    ? 'VECTOR SHIFT'
-                    : 'DEEP CRUISE 28,400 km/h'}
+          <span className="hidden md:inline text-slate-400" aria-hidden="true">·</span>
+          <span className="hidden md:inline text-cyan-200">
+            {activeLevel < 6
+              ? 'Crew Pods 2–4: Hibernating · 休眠中'
+              : 'All Crew Awake · 全员苏醒'}
           </span>
         </div>
 
@@ -804,7 +798,7 @@ export const SpaceOdysseyGame: React.FC<SpaceOdysseyGameProps> = ({ user }) => {
               className="inline-flex items-center gap-1.5 rounded-xl bg-black/65 hover:bg-black/85 border border-slate-700/80 px-3 py-2 text-xs font-medium text-amber-300 backdrop-blur-sm transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Radio className="h-3.5 w-3.5" />
-              <span>HQ Brief</span>
+              <span>Station Log</span>
             </button>
           </div>
         </div>
@@ -831,14 +825,14 @@ export const SpaceOdysseyGame: React.FC<SpaceOdysseyGameProps> = ({ user }) => {
               </div>
 
               <span className="font-mono text-xs text-slate-400 tabular-nums whitespace-nowrap shrink-0">
-                Sector {activeLevel} ({sectorPct}%)
+                Sol {activeLevel} ({sectorPct}%)
               </span>
             </div>
 
             {/* Study All 4 Words Toggle + Mobile Telemetry */}
             <div className="flex items-center justify-between sm:justify-end gap-3">
               <div className="flex xl:hidden items-center gap-2 font-mono text-[11px] tabular-nums text-slate-400">
-                <span className={getMetricTone(progress.hull)}>Hull {progress.hull}%</span>
+                <span className={getMetricTone(progress.hull)}>Hab {progress.hull}%</span>
                 <span aria-hidden="true">·</span>
                 <span className={getMetricTone(progress.energy)}>⚡ {progress.energy}%</span>
                 <span aria-hidden="true">·</span>
@@ -926,7 +920,7 @@ export const SpaceOdysseyGame: React.FC<SpaceOdysseyGameProps> = ({ user }) => {
                     onClick={() => selectSector(activeLevel + 1)}
                     className="inline-flex items-center gap-1.5 rounded-lg bg-[#F4F5F7] hover:bg-white px-4 py-2 text-xs font-bold text-slate-950 transition-colors whitespace-nowrap cursor-pointer"
                   >
-                    <span>Sector {activeLevel + 1}</span>
+                    <span>Next: Sol {activeLevel + 1}</span>
                     <ChevronRight className="h-4 w-4" />
                   </button>
                 )}
@@ -1130,8 +1124,8 @@ export const SpaceOdysseyGame: React.FC<SpaceOdysseyGameProps> = ({ user }) => {
                       >
                         <span>
                           {stepIndex >= currentMission.steps.length - 1
-                            ? 'Complete Sector'
-                            : 'Next Situation'}
+                            ? `Finish Sol ${activeLevel}`
+                            : 'Next Task'}
                         </span>
                         <ChevronRight className="h-4 w-4" />
                       </button>
