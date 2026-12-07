@@ -114,6 +114,7 @@ export const SpaceOdysseyGame: React.FC<SpaceOdysseyGameProps> = ({ user }) => {
   const [isHqModalOpen, setIsHqModalOpen] = useState(false);
   const [isIntroModalOpen, setIsIntroModalOpen] = useState(true);
   const [isDialogueModalOpen, setIsDialogueModalOpen] = useState(false);
+  const [isPhotoLightboxOpen, setIsPhotoLightboxOpen] = useState(false);
   const [dialogueInitialTab, setDialogueInitialTab] = useState<'dialogues' | 'chapters'>('dialogues');
   const [dialogueInitialId, setDialogueInitialId] = useState<string | undefined>(undefined);
   const seenIntroLevelsRef = useRef<Set<number>>(new Set([1]));
@@ -485,7 +486,15 @@ export const SpaceOdysseyGame: React.FC<SpaceOdysseyGameProps> = ({ user }) => {
   // Keyboard shortcuts: A/B/C/D or 1-4 to pick answer, Enter/Space for Next
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (isOfficerModalOpen || isHqModalOpen || isIntroModalOpen || isDialogueModalOpen) return;
+      if (
+        isOfficerModalOpen ||
+        isHqModalOpen ||
+        isIntroModalOpen ||
+        isDialogueModalOpen ||
+        isPhotoLightboxOpen
+      ) {
+        return;
+      }
       const tag = (e.target as HTMLElement | null)?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA') return;
 
@@ -520,6 +529,7 @@ export const SpaceOdysseyGame: React.FC<SpaceOdysseyGameProps> = ({ user }) => {
     isHqModalOpen,
     isIntroModalOpen,
     isDialogueModalOpen,
+    isPhotoLightboxOpen,
     solvedOptionId,
     missionCleared,
     isShipDisabled,
@@ -707,61 +717,63 @@ export const SpaceOdysseyGame: React.FC<SpaceOdysseyGameProps> = ({ user }) => {
       </div>
 
       {/* ================================================================== */}
-      {/* LARGE PHOTOREALISTIC DEEP-SPACE COCKPIT VIEWPORT (HERO ANCHOR)     */}
+      {/* UNOBSTRUCTED MARS & STATION PHOTO GALLERY (CLICK TO ENLARGE)       */}
       {/* ================================================================== */}
-      <div className="relative w-full h-[320px] sm:h-[410px] lg:h-[480px] overflow-hidden border-b border-slate-800 bg-black">
-        <SpaceCockpitViewport
-          vista={currentStep.sceneVista || currentMission.vista}
-          flightMode={flightMode}
-          effectTrigger={cockpitFx}
-          hullPct={progress.hull}
-          className="absolute inset-0"
-        />
+      <SpaceCockpitViewport
+        vista={currentStep.sceneVista || currentMission.vista}
+        flightMode={flightMode}
+        effectTrigger={cockpitFx}
+        hullPct={progress.hull}
+        sectorCode={currentMission.sectorCode}
+        missionTitleZh={currentMission.titleZh}
+        onLightboxChange={setIsPhotoLightboxOpen}
+      />
 
-        {/* Minimal Floating Top-Left Mars Station Coordinates & Cryo Pod Status */}
-        <div className="pointer-events-none absolute top-4 left-6 sm:left-10 flex items-center gap-2 font-mono text-[11px] text-slate-200/95 drop-shadow-[0_1px_6px_rgba(0,0,0,0.95)]">
-          <span className="text-amber-300 font-semibold">{currentMission.sectorCode}</span>
-          <span className="text-slate-400" aria-hidden="true">/</span>
-          <span className="font-sans font-semibold text-white">{currentMission.titleZh}</span>
-          <span className="hidden md:inline text-slate-400" aria-hidden="true">·</span>
-          <span className="hidden md:inline text-cyan-200">
-            {activeLevel < 6
-              ? 'Crew Pods 2–4: Hibernating · 休眠中'
-              : 'All Crew Awake · 全员苏醒'}
-          </span>
-        </div>
-
-        {/* Minimal Floating Bottom-Left Crew Badge + Bottom-Right Story / Dialogues / HQ */}
-        <div className="absolute bottom-4 left-6 right-6 sm:left-10 sm:right-10 flex flex-wrap items-end justify-between gap-2.5">
-          <button
-            type="button"
-            onClick={() => setIsOfficerModalOpen(true)}
-            className="flex items-center gap-2.5 rounded-xl bg-black/65 hover:bg-black/80 border border-slate-700/80 px-2.5 py-1.5 backdrop-blur-sm transition-colors cursor-pointer"
-          >
-            <div
-              className={cn(
-                'h-9 w-9 shrink-0 overflow-hidden rounded-lg border-2 bg-slate-950',
-                activeOfficer.ringClass
-              )}
+      {/* ================================================================== */}
+      {/* STATION COMMAND DOCK (MOVED CLEANLY OFF THE PHOTOGRAPH)            */}
+      {/* Crew Bio · Story · Dialogues · Station Log                         */}
+      {/* ================================================================== */}
+      <div className="border-b border-slate-800/90 bg-[#0B101B] px-4 py-3 sm:px-6">
+        <div className="mx-auto max-w-5xl flex flex-wrap items-center justify-between gap-2.5">
+          {/* Active Commander Card + Cryo Pod Status */}
+          <div className="flex flex-wrap items-center gap-3 min-w-0">
+            <button
+              type="button"
+              onClick={() => setIsOfficerModalOpen(true)}
+              className="flex items-center gap-2.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-700/80 px-2.5 py-1.5 transition-colors cursor-pointer"
             >
-              <img
-                src={getOfficerPortrait(activeOfficer.id, officerGender)}
-                alt={getCrewMemberName(activeOfficer.id, officerGender)}
-                referrerPolicy="no-referrer"
-                className="h-full w-full object-cover object-top"
-              />
-            </div>
-            <div className="text-left leading-tight">
-              <div className="text-xs font-semibold text-white">
-                {getCrewMemberName(activeOfficer.id, officerGender)} ·{' '}
-                <span className={activeOfficer.badgeTextClass}>{activeOfficer.nameZh}</span>
+              <div
+                className={cn(
+                  'h-9 w-9 shrink-0 overflow-hidden rounded-lg border-2 bg-slate-950',
+                  activeOfficer.ringClass
+                )}
+              >
+                <img
+                  src={getOfficerPortrait(activeOfficer.id, officerGender)}
+                  alt={getCrewMemberName(activeOfficer.id, officerGender)}
+                  referrerPolicy="no-referrer"
+                  className="h-full w-full object-cover object-top"
+                />
               </div>
-              <div className="font-mono text-[10px] text-slate-300 tabular-nums">
-                {battleTag} · Lv.{officerLevelInfo.level} · Crew Bio
+              <div className="text-left leading-tight">
+                <div className="text-xs font-semibold text-white whitespace-nowrap">
+                  {getCrewMemberName(activeOfficer.id, officerGender)} ·{' '}
+                  <span className={activeOfficer.badgeTextClass}>{activeOfficer.nameZh}</span>
+                </div>
+                <div className="font-mono text-[10px] text-slate-300 tabular-nums whitespace-nowrap">
+                  {battleTag} · Lv.{officerLevelInfo.level} · Crew Bio
+                </div>
               </div>
-            </div>
-          </button>
+            </button>
 
+            <span className="hidden lg:inline font-mono text-[11px] text-slate-400 whitespace-nowrap">
+              {activeLevel < 6
+                ? 'Crew Pods 2–4: Hibernating · 休眠中'
+                : 'All Crew Awake · 全员苏醒'}
+            </span>
+          </div>
+
+          {/* Story, Dialogues & Station Log Buttons (Cleanly Below Image) */}
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
@@ -769,7 +781,7 @@ export const SpaceOdysseyGame: React.FC<SpaceOdysseyGameProps> = ({ user }) => {
                 setIsIntroModalOpen(true);
                 playRpgSfx('console');
               }}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-black/65 hover:bg-black/85 border border-slate-700/80 px-3 py-2 text-xs font-medium text-slate-100 backdrop-blur-sm transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700/80 px-3 py-2 text-xs font-medium text-slate-100 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               <BookOpen className="h-3.5 w-3.5 text-cyan-300" />
               <span>Story · 剧情</span>
@@ -784,7 +796,7 @@ export const SpaceOdysseyGame: React.FC<SpaceOdysseyGameProps> = ({ user }) => {
                 playRpgSfx('transmission');
               }}
               className={cn(
-                'inline-flex items-center gap-1.5 rounded-xl bg-black/65 hover:bg-black/85 border px-3 py-2 text-xs font-medium backdrop-blur-sm transition-colors whitespace-nowrap shrink-0 cursor-pointer',
+                'inline-flex items-center gap-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border px-3 py-2 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer',
                 nextReadyDialogue
                   ? 'border-cyan-400/70 text-cyan-200'
                   : 'border-slate-700/80 text-slate-200'
@@ -802,7 +814,7 @@ export const SpaceOdysseyGame: React.FC<SpaceOdysseyGameProps> = ({ user }) => {
                 setIsHqModalOpen(true);
                 playRpgSfx('transmission');
               }}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-black/65 hover:bg-black/85 border border-slate-700/80 px-3 py-2 text-xs font-medium text-amber-300 backdrop-blur-sm transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700/80 px-3 py-2 text-xs font-medium text-amber-300 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Radio className="h-3.5 w-3.5" />
               <span>Station Log</span>

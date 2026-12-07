@@ -1103,7 +1103,7 @@ export const ODYSSEY_MISSIONS: SpaceOdysseyMission[] = [
     steps: [
       {
         id: 'm4_s1',
-        sceneVista: 'interior_greenhouse',
+        sceneVista: 'mars_ice_crater',
         situationEmoji: '🌱',
         situationZh: '温室里的植物很干。你需要给它们：',
         situationPinyin: 'Wēnshì lǐ de zhíwù hěn gān. Nǐ xūyào gěi tāmen:',
@@ -1490,7 +1490,7 @@ export const ODYSSEY_MISSIONS: SpaceOdysseyMission[] = [
       },
       {
         id: 'm5_s2',
-        sceneVista: 'interior_living',
+        sceneVista: 'interior_airlock',
         situationEmoji: '🔋',
         situationZh: '没有太阳，电很少。不用灯的时候，请：',
         situationPinyin: 'Méiyǒu tàiyáng, diàn hěn shǎo. Bù yòng dēng de shíhou, qǐng:',
@@ -1878,7 +1878,7 @@ export const ODYSSEY_MISSIONS: SpaceOdysseyMission[] = [
       },
       {
         id: 'm6_s3',
-        sceneVista: 'interior_galley',
+        sceneVista: 'interior_command',
         situationEmoji: '🍵',
         situationZh: '你给朋友热茶。朋友说：“谢谢你！”你回答：',
         situationPinyin: 'Nǐ gěi péngyou rèchá. Péngyou shuō: "Xièxie nǐ!" Nǐ huídá:',
@@ -2007,7 +2007,7 @@ export const ODYSSEY_MISSIONS: SpaceOdysseyMission[] = [
     steps: [
       {
         id: 'm7_s1',
-        sceneVista: 'mars_midday',
+        sceneVista: 'interior_airlock',
         situationEmoji: '🧑‍🚀',
         situationZh: '今天我们去外面。出去以前先穿：',
         situationPinyin: 'Jīntiān wǒmen qù wàimiàn. Chūqù yǐqián xiān chuān:',
@@ -2093,7 +2093,7 @@ export const ODYSSEY_MISSIONS: SpaceOdysseyMission[] = [
       },
       {
         id: 'm7_s2',
-        sceneVista: 'mars_midday',
+        sceneVista: 'mars_rover_ridge',
         situationEmoji: '🛞',
         situationZh: '天线很远。我们怎么去？',
         situationPinyin: 'Tiānxiàn hěn yuǎn. Wǒmen zěnme qù?',
@@ -2180,7 +2180,7 @@ export const ODYSSEY_MISSIONS: SpaceOdysseyMission[] = [
       },
       {
         id: 'm7_s3',
-        sceneVista: 'mars_midday',
+        sceneVista: 'mars_olympus',
         situationEmoji: '🎉',
         situationZh: '天线修好了！现在可以联系地球了。大家高兴地说：',
         situationPinyin: 'Tiānxiàn xiūhǎo le! Xiànzài kěyǐ liánxì Dìqiú le. Dàjiā gāoxìng de shuō:',
@@ -2395,7 +2395,7 @@ export const ODYSSEY_MISSIONS: SpaceOdysseyMission[] = [
       },
       {
         id: 'm8_s2',
-        sceneVista: 'mars_sunset',
+        sceneVista: 'mars_canyon_stars',
         situationEmoji: '🌍',
         situationZh: '地球问：“你们在火星好吗？”',
         situationPinyin: 'Dìqiú wèn: "Nǐmen zài Huǒxīng hǎo ma?"',
@@ -2482,7 +2482,7 @@ export const ODYSSEY_MISSIONS: SpaceOdysseyMission[] = [
       },
       {
         id: 'm8_s3',
-        sceneVista: 'interior_living',
+        sceneVista: 'interior_command',
         situationEmoji: '🏡',
         situationZh: '坐在窗前看着火星，这里就是我们的：',
         situationPinyin: 'Zuò zài chuāngqián kànzhe Huǒxīng, zhèlǐ jiùshì wǒmen de:',
