@@ -18,6 +18,7 @@ import {
   BookOpen,
   MessageSquare,
   GraduationCap,
+  Languages,
 } from 'lucide-react';
 import type { User } from 'firebase/auth';
 import {
@@ -144,6 +145,7 @@ export const SpaceOdysseyGame: React.FC<SpaceOdysseyGameProps> = ({ user }) => {
   const [immersionMode, setImmersionMode] = useState<ImmersionMode>('pinyin');
   const [showEmojiHints, setShowEmojiHints] = useState<boolean>(true);
   const [studyAllWords, setStudyAllWords] = useState<boolean>(false);
+  const [showQuestionWords, setShowQuestionWords] = useState<boolean>(false);
   const [sfxMuted, setSfxMutedState] = useState<boolean>(() => getRpgSfxMuted());
 
   const [wrongOptionIds, setWrongOptionIds] = useState<string[]>([]);
@@ -276,6 +278,7 @@ export const SpaceOdysseyGame: React.FC<SpaceOdysseyGameProps> = ({ user }) => {
     setWrongOptionIds([]);
     setSolvedOptionId(null);
     setStudyAllWords(false);
+    setShowQuestionWords(false);
     setPalFeedback(null);
     setPalMood('awaiting');
   }, []);
@@ -525,10 +528,13 @@ export const SpaceOdysseyGame: React.FC<SpaceOdysseyGameProps> = ({ user }) => {
     handleNextStep,
   ]);
 
-  // Situation key-word breakdown for the Post-Answer full translation card
+  // Exact word-by-word breakdown for both the inline "Translate Words" button and Post-Answer card
   const situationWords = useMemo(
-    () => extractSituationWords(currentStep.situationZh),
-    [currentStep.situationZh]
+    () =>
+      currentStep.words && currentStep.words.length > 0
+        ? currentStep.words
+        : extractSituationWords(currentStep.situationZh),
+    [currentStep.words, currentStep.situationZh]
   );
 
   // Check if an unread/new Crew Dialogue is ready at the player's unlocked level
@@ -572,7 +578,8 @@ export const SpaceOdysseyGame: React.FC<SpaceOdysseyGameProps> = ({ user }) => {
           {/* Station Title + Sol Jump Numbers (1-8) */}
           <div className="flex flex-wrap items-center gap-3">
             <h1 className="text-sm sm:text-base font-bold tracking-tight text-white whitespace-nowrap shrink-0">
-              Ares-9 Mars Station · 火星九号基地
+              Ares-9 Mars Station · 火星九号基地{' '}
+              <span className="font-mono text-xs font-semibold text-cyan-300">HSK 1</span>
             </h1>
 
             <div className="flex items-center gap-1 overflow-x-auto no-scrollbar">
@@ -704,7 +711,7 @@ export const SpaceOdysseyGame: React.FC<SpaceOdysseyGameProps> = ({ user }) => {
       {/* ================================================================== */}
       <div className="relative w-full h-[320px] sm:h-[410px] lg:h-[480px] overflow-hidden border-b border-slate-800 bg-black">
         <SpaceCockpitViewport
-          vista={currentMission.vista}
+          vista={currentStep.sceneVista || currentMission.vista}
           flightMode={flightMode}
           effectTrigger={cockpitFx}
           hullPct={progress.hull}
@@ -928,61 +935,145 @@ export const SpaceOdysseyGame: React.FC<SpaceOdysseyGameProps> = ({ user }) => {
             </div>
           ) : (
             <div className="space-y-3.5">
-              {/* COMPACT 1-LINE PAL SITUATION PROMPT */}
-              <div className="flex items-center gap-3.5 rounded-xl border border-slate-800 bg-[#0D1320] px-4 py-3">
-                {/* Iconic PAL-9000 Mini Red Optical Lens */}
-                <div
-                  className={cn(
-                    'h-11 w-11 shrink-0 overflow-hidden rounded-lg border-2 bg-black transition-all duration-300',
-                    palMood === 'alert'
-                      ? 'border-rose-500 shadow-[0_0_16px_rgba(225,29,72,0.5)]'
-                      : palMood === 'success'
-                        ? 'border-emerald-500 shadow-[0_0_14px_rgba(16,185,129,0.35)]'
-                        : 'border-red-700/80 shadow-[0_0_12px_rgba(220,38,38,0.35)]'
-                  )}
-                >
-                  <img
-                    src={palEyeImg}
-                    alt="PAL-9000 lens"
-                    referrerPolicy="no-referrer"
-                    className="h-full w-full object-cover"
-                  />
-                </div>
-
-                {/* Short Crisis Situation Text */}
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2">
-                    {showEmojiHints && (
-                      <span className="text-lg leading-none" aria-hidden="true">
-                        {currentStep.situationEmoji}
-                      </span>
+              {/* COMPACT PAL SITUATION PROMPT + INTERACTIVE WORD-BY-WORD TRANSLATOR */}
+              <div className="rounded-xl border border-slate-800 bg-[#0D1320] overflow-hidden">
+                <div className="flex flex-wrap sm:flex-nowrap items-center gap-3 px-4 py-3">
+                  {/* Iconic PAL-9000 Mini Red Optical Lens */}
+                  <div
+                    className={cn(
+                      'h-11 w-11 shrink-0 overflow-hidden rounded-lg border-2 bg-black transition-all duration-300',
+                      palMood === 'alert'
+                        ? 'border-rose-500 shadow-[0_0_16px_rgba(225,29,72,0.5)]'
+                        : palMood === 'success'
+                          ? 'border-emerald-500 shadow-[0_0_14px_rgba(16,185,129,0.35)]'
+                          : 'border-red-700/80 shadow-[0_0_12px_rgba(220,38,38,0.35)]'
                     )}
-                    <p className="text-base sm:text-lg font-bold text-white leading-snug">
-                      {currentStep.situationZh}
-                    </p>
+                  >
+                    <img
+                      src={palEyeImg}
+                      alt="PAL-9000 lens"
+                      referrerPolicy="no-referrer"
+                      className="h-full w-full object-cover"
+                    />
                   </div>
 
-                  {immersionMode !== 'immersion' && (
-                    <p className="font-mono text-xs text-cyan-300/90 mt-0.5 truncate">
-                      {currentStep.situationPinyin}
-                    </p>
-                  )}
-                  {(immersionMode === 'helper' || studyAllWords || Boolean(solvedOptionId)) && (
-                    <p className="text-xs text-slate-300 mt-0.5">
-                      {currentStep.situationEn} · <span className="text-slate-400">{currentStep.situationSr}</span>
-                    </p>
-                  )}
+                  {/* Short HSK 1 Situation Text */}
+                  <div className="flex-1 min-w-[200px]">
+                    <div className="flex items-center gap-2">
+                      {showEmojiHints && (
+                        <span className="text-lg leading-none" aria-hidden="true">
+                          {currentStep.situationEmoji}
+                        </span>
+                      )}
+                      <p className="text-base sm:text-lg font-bold text-white leading-snug">
+                        {currentStep.situationZh}
+                      </p>
+                    </div>
+
+                    {immersionMode !== 'immersion' && (
+                      <p className="font-mono text-xs text-cyan-300/90 mt-0.5 truncate">
+                        {currentStep.situationPinyin}
+                      </p>
+                    )}
+                    {(immersionMode === 'helper' || studyAllWords || Boolean(solvedOptionId)) && (
+                      <p className="text-xs text-slate-300 mt-0.5">
+                        {currentStep.situationEn} · <span className="text-slate-400">{currentStep.situationSr}</span>
+                      </p>
+                    )}
+                  </div>
+
+                  {/* Question Actions: Translate Each Word + Pronounce Full Sentence */}
+                  <div className="flex items-center gap-2 shrink-0 ml-auto">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowQuestionWords((v) => !v);
+                        playRpgSfx('console');
+                      }}
+                      aria-expanded={showQuestionWords}
+                      className={cn(
+                        'inline-flex items-center gap-1.5 rounded-lg border px-3 h-10 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer',
+                        showQuestionWords
+                          ? 'border-cyan-400/70 bg-cyan-500/15 text-cyan-200'
+                          : 'border-slate-700 bg-slate-900 hover:border-cyan-500/50 hover:bg-slate-800 text-slate-100'
+                      )}
+                    >
+                      <Languages className="h-3.5 w-3.5 text-cyan-300" />
+                      <span>{showQuestionWords ? 'Hide Words' : 'Translate Words'}</span>
+                      <span className="hidden md:inline font-normal text-cyan-300/80">· 逐词</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => speakMandarin(currentStep.situationZh, sfxMuted)}
+                      aria-label="Hear PAL speak Chinese situation"
+                      className="inline-flex items-center justify-center rounded-lg border border-slate-700 bg-slate-900 hover:bg-slate-800 h-10 w-10 shrink-0 text-cyan-300 transition-colors cursor-pointer"
+                    >
+                      <Volume2 className="h-4 w-4" />
+                    </button>
+                  </div>
                 </div>
 
-                {/* Pronounce Situation */}
-                <button
-                  type="button"
-                  onClick={() => speakMandarin(currentStep.situationZh, sfxMuted)}
-                  aria-label="Hear PAL speak Chinese situation"
-                  className="inline-flex items-center justify-center rounded-lg border border-slate-700 bg-slate-900 hover:bg-slate-800 h-10 w-10 shrink-0 text-cyan-300 transition-colors cursor-pointer"
-                >
-                  <Volume2 className="h-4 w-4" />
-                </button>
+                {/* Inline Word-by-Word HSK 1 Translator Drawer (Toggled via "Translate Words") */}
+                <AnimatePresence initial={false}>
+                  {showQuestionWords && (
+                    <motion.div
+                      key={`qwords_${currentStep.id}`}
+                      initial={{ opacity: 0, height: 0 }}
+                      animate={{ opacity: 1, height: 'auto' }}
+                      exit={{ opacity: 0, height: 0 }}
+                      transition={{ duration: 0.2 }}
+                      className="border-t border-slate-800/90 bg-[#090E19] overflow-hidden"
+                    >
+                      <div className="px-4 py-3 space-y-2.5">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="font-mono text-[11px] uppercase tracking-wider text-cyan-300">
+                            Word-by-Word HSK 1 Breakdown · 逐词翻译
+                          </span>
+                          <span className="font-mono text-[11px] text-slate-400">
+                            Tap any word to hear Mandarin
+                          </span>
+                        </div>
+
+                        <div className="flex flex-wrap gap-2">
+                          {situationWords.map((w, idx) => (
+                            <button
+                              key={`qword_${w.zh}_${idx}`}
+                              type="button"
+                              onClick={() => speakMandarin(w.zh, sfxMuted)}
+                              className="group flex flex-col rounded-lg border border-slate-800 bg-[#0E1525] hover:border-cyan-400/60 hover:bg-[#121C30] px-2.5 py-2 text-left transition-colors cursor-pointer min-w-[96px]"
+                            >
+                              <div className="flex items-center justify-between gap-2">
+                                <div className="flex items-center gap-1.5">
+                                  <span className="text-sm leading-none" aria-hidden="true">
+                                    {w.emoji}
+                                  </span>
+                                  <span className="text-sm font-bold text-white">{w.zh}</span>
+                                </div>
+                                <Volume2 className="h-3 w-3 text-slate-500 group-hover:text-cyan-300 shrink-0" />
+                              </div>
+                              <div className="font-mono text-[11px] text-cyan-300 mt-0.5">
+                                {w.pinyin} <span className="text-slate-500">({w.vuk})</span>
+                              </div>
+                              <div className="text-[11px] text-slate-200 mt-0.5">
+                                {w.en} · <span className="text-slate-400">{w.sr}</span>
+                              </div>
+                            </button>
+                          ))}
+                        </div>
+
+                        <div className="border-t border-slate-800/80 pt-2 text-xs text-slate-300">
+                          <span className="font-mono text-[10px] uppercase tracking-wider text-amber-300 mr-2">
+                            Full Sentence
+                          </span>
+                          <span className="text-white font-medium">{currentStep.situationEn}</span>
+                          <span className="mx-2 text-slate-600">|</span>
+                          <span className="text-slate-400">{currentStep.situationSr}</span>
+                        </div>
+                      </div>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
               </div>
 
               {/* 4 QUIZ OPTIONS GRID (A, B, C, D) WITH VOCABULARY EMOJI HINTS */}
@@ -1193,9 +1284,9 @@ export const SpaceOdysseyGame: React.FC<SpaceOdysseyGameProps> = ({ user }) => {
                           Words in the Situation · 句子中的关键词
                         </div>
                         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2">
-                          {situationWords.map((w) => (
+                          {situationWords.map((w, idx) => (
                             <button
-                              key={w.zh}
+                              key={`${w.zh}_${idx}`}
                               type="button"
                               onClick={() => speakMandarin(w.zh, sfxMuted)}
                               className="rounded-lg border border-slate-800 bg-[#0E1422] hover:border-cyan-500/50 px-3 py-2 text-left transition-colors cursor-pointer"
