@@ -349,8 +349,8 @@ export const CrewBiographiesModal: React.FC<CrewBiographiesModalProps> = ({
                 </div>
               </div>
 
-              {/* 4 Crew Selector Cards */}
-              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+              {/* 5 Crew Selector Cards (Includes Dr. Sofia Lin — Female Team Psychologist) */}
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
                 {HERO_CLASS_LIST.map((officer) => {
                   const isInspected = officer.id === inspectedId;
                   const isActive = officer.id === heroClassId;
@@ -364,7 +364,7 @@ export const CrewBiographiesModal: React.FC<CrewBiographiesModalProps> = ({
                         playRpgSfx('console');
                       }}
                       className={cn(
-                        'flex items-center gap-3 rounded-xl border p-2.5 text-left transition-all cursor-pointer',
+                        'flex items-center gap-2.5 rounded-xl border p-2.5 text-left transition-all cursor-pointer',
                         isInspected
                           ? cn(officer.ringClass, 'ring-2 bg-[#131B2E]')
                           : 'border-slate-800 bg-[#0E1422] hover:border-slate-600'
@@ -383,11 +383,15 @@ export const CrewBiographiesModal: React.FC<CrewBiographiesModalProps> = ({
                         <div className={cn('font-mono text-[10px] truncate', officer.badgeTextClass)}>
                           {officer.nameZh} · {officer.nameEn}
                         </div>
-                        {isActive && (
-                          <div className="text-[10px] font-semibold text-emerald-400 mt-0.5">
+                        {isActive ? (
+                          <div className="text-[10px] font-semibold text-emerald-400 mt-0.5 truncate">
                             ✓ Active on Bridge
                           </div>
-                        )}
+                        ) : officer.femaleTeamOnly ? (
+                          <div className="text-[10px] font-medium text-violet-300 mt-0.5 truncate">
+                            Female Team · Mind
+                          </div>
+                        ) : null}
                       </div>
                     </button>
                   );
@@ -662,7 +666,7 @@ export const CrewDialoguesModal: React.FC<CrewDialoguesModalProps> = ({
                         : 'text-slate-700 hover:text-slate-950'
                     )}
                   >
-                    My Chapters ({unlockedChapters.length}/16)
+                    My Chapters ({unlockedChapters.length}/{Object.keys(CREATED_CHAPTER_BY_ID).length})
                   </button>
                 </div>
 
@@ -681,7 +685,7 @@ export const CrewDialoguesModal: React.FC<CrewDialoguesModalProps> = ({
               {activeTab === 'dialogues' ? (
                 <>
                   {/* Dialogue Scene Selector Strip */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
                     {CREW_DIALOGUES.map((scene) => {
                       const unlocked = highestLevelUnlocked >= scene.unlockAtLevel;
                       const isSelected = scene.id === currentScene.id;

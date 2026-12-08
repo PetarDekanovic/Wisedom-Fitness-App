@@ -10,8 +10,9 @@ import tacticalPortraitMale from '../assets/images/starfleet_tactical_male_17965
 import engineerPortraitMale from '../assets/images/starfleet_engineer_male_1796502503999.jpg';
 
 // Preserve internal keys so existing Firestore profiles and PvP rooms remain 100% compatible
-export type HeroClassId = 'wizard' | 'paladin' | 'barbarian' | 'archer';
+export type HeroClassId = 'wizard' | 'paladin' | 'barbarian' | 'archer' | 'counselor';
 export type OfficerGender = 'male' | 'female';
+const PSYCHOLOGIST_PORTRAIT_URL = '/assets/aistudio/image_27647359.png';
 
 export interface HeroClassMeta {
   id: HeroClassId;
@@ -24,6 +25,7 @@ export interface HeroClassMeta {
   mottoSr: string;
   bridgePerkEn: string;
   bridgePerkSr: string;
+  femaleTeamOnly?: boolean;
   portrait: string;
   portraits: {
     male: string;
@@ -141,6 +143,32 @@ export const HERO_CLASSES: Record<HeroClassId, HeroClassMeta> = {
     cardGlowClass: 'shadow-[0_0_24px_rgba(16,185,129,0.22)]',
     selectedCardClass: 'border-emerald-400 bg-emerald-500/20 ring-2 ring-emerald-400/50',
   },
+  counselor: {
+    id: 'counselor',
+    nameEn: 'Station Psychologist',
+    nameSr: 'Psiholog Stanice',
+    nameZh: '心理官',
+    pinyinZh: 'Xīnlǐguān',
+    divisionEn: 'Medical & Mind Division · Violet',
+    archetypeSr: 'Psiholog i Filozofski Savetnik Posade',
+    mottoSr: 'Stoička smirenost, Konfučijev red i drevna mudrost čuvaju ljudski um na Marsu.',
+    bridgePerkEn: '+15% calm recovery & extra wisdom guidance during Mars crew discussions',
+    bridgePerkSr: '+15% obnove smirenosti i filozofski saveti u razgovorima sa posadom',
+    femaleTeamOnly: true,
+    portrait: PSYCHOLOGIST_PORTRAIT_URL,
+    portraits: {
+      male: PSYCHOLOGIST_PORTRAIT_URL,
+      female: PSYCHOLOGIST_PORTRAIT_URL,
+    },
+    portraitScaleClass: 'scale-[1.03]',
+    accentHex: '#a855f7',
+    barGradientClass: 'from-violet-500 via-fuchsia-400 to-rose-400',
+    ringClass: 'ring-violet-400/70 border-violet-400/70',
+    badgeBgClass: 'bg-violet-500/15 border-violet-500/35',
+    badgeTextClass: 'text-violet-300',
+    cardGlowClass: 'shadow-[0_0_24px_rgba(168,85,247,0.22)]',
+    selectedCardClass: 'border-violet-400 bg-violet-500/20 ring-2 ring-violet-400/50',
+  },
 };
 
 export const HERO_CLASS_LIST: HeroClassMeta[] = [
@@ -148,6 +176,7 @@ export const HERO_CLASS_LIST: HeroClassMeta[] = [
   HERO_CLASSES.wizard,
   HERO_CLASSES.barbarian,
   HERO_CLASSES.archer,
+  HERO_CLASSES.counselor,
 ];
 
 export function getOfficerPortrait(classId: HeroClassId, gender: OfficerGender = 'male'): string {

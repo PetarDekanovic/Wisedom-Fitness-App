@@ -329,7 +329,7 @@
       "description": "Stores the player's selected Starfleet bridge officer class, gender, and callsign across sessions and devices",
       "type": "object",
       "properties": {
-        "heroClass": { "type": "string", "enum": ["wizard", "paladin", "barbarian", "archer"] },
+        "heroClass": { "type": "string", "enum": ["wizard", "paladin", "barbarian", "archer", "counselor"] },
         "officerGender": { "type": "string", "enum": ["male", "female"] },
         "battleTag": { "type": "string", "maxLength": 32 },
         "updatedAt": { "type": "string", "format": "date-time" }

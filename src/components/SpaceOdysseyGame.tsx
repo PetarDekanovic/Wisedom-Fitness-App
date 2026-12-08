@@ -367,9 +367,19 @@ export const SpaceOdysseyGame: React.FC<SpaceOdysseyGameProps> = ({ user }) => {
         const immersionMult =
           immersionMode === 'immersion' ? 1.25 : immersionMode === 'pinyin' ? 1.1 : 1.0;
         const firstTryBonus = wrongOptionIds.length === 0 ? 150 : 95;
-        const captainMult = heroClassId === 'paladin' ? 1.1 : 1.0;
+        const captainMult =
+          heroClassId === 'paladin'
+            ? 1.1
+            : heroClassId === 'counselor' && currentStep.discussionMeta
+              ? 1.15
+              : 1.0;
         const pointsEarned = Math.round(firstTryBonus * immersionMult * captainMult);
-        const engineerBonus = isFinalStep && heroClassId === 'archer' ? 6 : 0;
+        const engineerBonus =
+          isFinalStep && heroClassId === 'archer'
+            ? 6
+            : isFinalStep && heroClassId === 'counselor'
+              ? 4
+              : 0;
 
         // Record Chinese word mastery in shared persistent Starfleet rank
         recordMasteredOdysseyTerm(`odyssey_${currentStep.id}`);
@@ -560,18 +570,25 @@ export const SpaceOdysseyGame: React.FC<SpaceOdysseyGameProps> = ({ user }) => {
 
   const unlockedChapterCount = (progress.unlockedChapterIds || []).length;
 
-  // Quiz Progress Math (across current sector + entire 24-question Odyssey)
+  // Quiz Progress Math (dynamically across current Sol + entire 32-question Mars Odyssey)
   const totalQuestions = ODYSSEY_MISSIONS.reduce((acc, m) => acc + m.steps.length, 0);
-  const currentQuestionNumber =
-    (activeLevel - 1) * 3 + stepIndex + 1;
+  const questionsBeforeCurrent = ODYSSEY_MISSIONS
+    .filter((m) => m.level < activeLevel)
+    .reduce((acc, m) => acc + m.steps.length, 0);
+  const currentQuestionNumber = questionsBeforeCurrent + stepIndex + 1;
   const sectorSolvedCount = missionCleared
     ? currentMission.steps.length
     : stepIndex + (solvedOptionId ? 1 : 0);
   const sectorPct = Math.round((sectorSolvedCount / currentMission.steps.length) * 100);
+  const completedOtherQuestions = ODYSSEY_MISSIONS
+    .filter((m) => m.level !== activeLevel && progress.completedMissionIds.includes(m.id))
+    .reduce((acc, m) => acc + m.steps.length, 0);
   const totalCompletedCount = Math.min(
     totalQuestions,
-    progress.completedMissionIds.length * 3 +
-      (progress.completedMissionIds.includes(currentMission.id) ? 0 : sectorSolvedCount)
+    completedOtherQuestions +
+      (progress.completedMissionIds.includes(currentMission.id)
+        ? currentMission.steps.length
+        : sectorSolvedCount)
   );
   const campaignPct = Math.round((totalCompletedCount / totalQuestions) * 100);
 
@@ -947,30 +964,60 @@ export const SpaceOdysseyGame: React.FC<SpaceOdysseyGameProps> = ({ user }) => {
             </div>
           ) : (
             <div className="space-y-3.5">
-              {/* COMPACT PAL SITUATION PROMPT + INTERACTIVE WORD-BY-WORD TRANSLATOR */}
-              <div className="rounded-xl border border-slate-800 bg-[#0D1320] overflow-hidden">
+              {/* COMPACT PAL / CREW COUNSELOR SITUATION PROMPT + WORD-BY-WORD TRANSLATOR */}
+              <div
+                className={cn(
+                  'rounded-xl border bg-[#0D1320] overflow-hidden',
+                  currentStep.discussionMeta ? 'border-violet-500/40' : 'border-slate-800'
+                )}
+              >
                 <div className="flex flex-wrap sm:flex-nowrap items-center gap-3 px-4 py-3">
-                  {/* Iconic PAL-9000 Mini Red Optical Lens */}
-                  <div
-                    className={cn(
-                      'h-11 w-11 shrink-0 overflow-hidden rounded-lg border-2 bg-black transition-all duration-300',
-                      palMood === 'alert'
-                        ? 'border-rose-500 shadow-[0_0_16px_rgba(225,29,72,0.5)]'
-                        : palMood === 'success'
-                          ? 'border-emerald-500 shadow-[0_0_14px_rgba(16,185,129,0.35)]'
-                          : 'border-red-700/80 shadow-[0_0_12px_rgba(220,38,38,0.35)]'
-                    )}
-                  >
-                    <img
-                      src={palEyeImg}
-                      alt="PAL-9000 lens"
-                      referrerPolicy="no-referrer"
-                      className="h-full w-full object-cover"
-                    />
-                  </div>
+                  {/* Station Psychologist Portrait on Crew Discussion Tasks, or PAL-9000 Optical Lens */}
+                  {currentStep.discussionMeta ? (
+                    <div
+                      className={cn(
+                        'h-12 w-12 shrink-0 overflow-hidden rounded-lg border-2 bg-slate-950 transition-all duration-300',
+                        palMood === 'alert'
+                          ? 'border-rose-500'
+                          : palMood === 'success'
+                            ? 'border-emerald-400'
+                            : 'border-violet-400/80'
+                      )}
+                    >
+                      <img
+                        src={getOfficerPortrait(currentStep.discussionMeta.speakerClassId, officerGender)}
+                        alt="Dr. Sofia Lin · Station Psychologist"
+                        referrerPolicy="no-referrer"
+                        className="h-full w-full object-cover object-top"
+                      />
+                    </div>
+                  ) : (
+                    <div
+                      className={cn(
+                        'h-11 w-11 shrink-0 overflow-hidden rounded-lg border-2 bg-black transition-all duration-300',
+                        palMood === 'alert'
+                          ? 'border-rose-500 shadow-[0_0_16px_rgba(225,29,72,0.5)]'
+                          : palMood === 'success'
+                            ? 'border-emerald-500 shadow-[0_0_14px_rgba(16,185,129,0.35)]'
+                            : 'border-red-700/80 shadow-[0_0_12px_rgba(220,38,38,0.35)]'
+                      )}
+                    >
+                      <img
+                        src={palEyeImg}
+                        alt="PAL-9000 lens"
+                        referrerPolicy="no-referrer"
+                        className="h-full w-full object-cover"
+                      />
+                    </div>
+                  )}
 
                   {/* Short HSK 1 Situation Text */}
                   <div className="flex-1 min-w-[200px]">
+                    {currentStep.discussionMeta && (
+                      <div className="font-mono text-[11px] text-violet-300 mb-0.5 truncate">
+                        Crew Discussion · Dr. Sofia Lin (林心怡) · {currentStep.discussionMeta.scenarioTagEn}
+                      </div>
+                    )}
                     <div className="flex items-center gap-2">
                       {showEmojiHints && (
                         <span className="text-lg leading-none" aria-hidden="true">
@@ -1233,6 +1280,61 @@ export const SpaceOdysseyGame: React.FC<SpaceOdysseyGameProps> = ({ user }) => {
                         <ChevronRight className="h-4 w-4" />
                       </button>
                     )}
+                  </motion.div>
+                )}
+              </AnimatePresence>
+
+              {/* DR. SOFIA LIN — PSYCHOLOGY & PHILOSOPHY WISDOM CARD (POST-ANSWER) */}
+              <AnimatePresence>
+                {solvedOptionId && currentStep.discussionMeta && (
+                  <motion.div
+                    key={`wisdom_${currentStep.id}`}
+                    initial={{ opacity: 0, y: 8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -4 }}
+                    transition={{ duration: 0.22 }}
+                    className="rounded-xl border border-violet-500/35 bg-[#100D1E] p-4 sm:p-5 space-y-3"
+                  >
+                    <div className="flex items-center gap-3 border-b border-violet-500/20 pb-3">
+                      <div className="h-11 w-11 shrink-0 overflow-hidden rounded-lg border-2 border-violet-400/70 bg-slate-950">
+                        <img
+                          src={getOfficerPortrait(currentStep.discussionMeta.speakerClassId, officerGender)}
+                          alt="Dr. Sofia Lin"
+                          referrerPolicy="no-referrer"
+                          className="h-full w-full object-cover object-top"
+                        />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="text-xs sm:text-sm font-bold text-white">
+                          Dr. Sofia Lin (林心怡) · Station Psychologist
+                        </div>
+                        <div className="font-mono text-[11px] text-violet-300 mt-0.5">
+                          {currentStep.discussionMeta.traditionLabel} · {currentStep.discussionMeta.scenarioTagSr}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="space-y-1.5 pl-3 border-l-2 border-violet-400/70">
+                      {currentStep.discussionMeta.quoteOriginal && (
+                        <div className="text-sm sm:text-base font-semibold text-amber-200 tracking-wide">
+                          {currentStep.discussionMeta.quoteOriginal}
+                        </div>
+                      )}
+                      <p className="text-sm font-medium text-white leading-relaxed">
+                        “{currentStep.discussionMeta.quoteEn}”
+                      </p>
+                      <p className="text-xs text-slate-300 leading-relaxed">
+                        „{currentStep.discussionMeta.quoteSr}“
+                      </p>
+                      <div className="font-mono text-[11px] text-violet-300 pt-0.5">
+                        — {currentStep.discussionMeta.quoteAuthor}
+                      </div>
+                    </div>
+
+                    <div className="rounded-lg border border-slate-800/90 bg-[#0A0E19] px-3.5 py-2.5 text-xs leading-relaxed">
+                      <div className="text-slate-200">{currentStep.discussionMeta.psychologyNoteEn}</div>
+                      <div className="text-slate-400 mt-1">{currentStep.discussionMeta.psychologyNoteSr}</div>
+                    </div>
                   </motion.div>
                 )}
               </AnimatePresence>

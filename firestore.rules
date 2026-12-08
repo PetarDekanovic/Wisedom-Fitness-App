@@ -109,7 +109,7 @@ service cloud.firestore {
     function isValidRpgHeroProfile(data) {
       return data.keys().hasAll(['heroClass', 'battleTag', 'updatedAt']) &&
              data.keys().hasOnly(['heroClass', 'officerGender', 'battleTag', 'updatedAt']) &&
-             data.heroClass is string && data.heroClass in ['wizard', 'paladin', 'barbarian', 'archer'] &&
+             data.heroClass is string && data.heroClass in ['wizard', 'paladin', 'barbarian', 'archer', 'counselor'] &&
              (!('officerGender' in data) || (data.officerGender is string && data.officerGender in ['male', 'female'])) &&
              data.battleTag is string && data.battleTag.size() >= 1 && data.battleTag.size() <= 32 &&
              data.updatedAt is string && data.updatedAt.size() > 0 && data.updatedAt.size() <= 64;
