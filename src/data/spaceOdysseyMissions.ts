@@ -470,7 +470,7 @@ export const ODYSSEY_MISSIONS: SpaceOdysseyMission[] = [
     titleSr: 'Mars Iza Prozora',
     titleEn: 'Mars Outside the Window',
     distanceLabel: 'Ares-9 Observation Window',
-    vista: 'mars_dawn',
+    vista: 'cockpit_morning',
     hqTransmission: {
       id: 'hq_02',
       level: 2,
@@ -496,7 +496,7 @@ export const ODYSSEY_MISSIONS: SpaceOdysseyMission[] = [
     steps: [
       {
         id: 'm2_s1',
-        sceneVista: 'mars_dawn',
+        sceneVista: 'cockpit_morning',
         situationEmoji: '🔴',
         situationZh: '你看窗外，红色的大山。这是哪里？',
         situationPinyin: 'Nǐ kàn chuāngwài, hóngsè de dàshān. Zhè shì nǎlǐ?',
@@ -1378,7 +1378,7 @@ export const ODYSSEY_MISSIONS: SpaceOdysseyMission[] = [
     titleSr: 'Vetrovit Dan na Marsu',
     titleEn: 'Windy Day on Mars',
     distanceLabel: 'Ares-9 Window · Dust Wind',
-    vista: 'mars_dust',
+    vista: 'cockpit_duststorm',
     hqTransmission: {
       id: 'hq_05',
       level: 5,
@@ -1404,7 +1404,7 @@ export const ODYSSEY_MISSIONS: SpaceOdysseyMission[] = [
     steps: [
       {
         id: 'm5_s1',
-        sceneVista: 'mars_dust',
+        sceneVista: 'cockpit_duststorm',
         situationEmoji: '🌪️',
         situationZh: '外面风很大！沙子要吹进来了。快：',
         situationPinyin: 'Wàimiàn fēng hěn dà! Shāzi yào chuījìnlái le. Kuài:',
@@ -2093,7 +2093,7 @@ export const ODYSSEY_MISSIONS: SpaceOdysseyMission[] = [
       },
       {
         id: 'm7_s2',
-        sceneVista: 'mars_rover_ridge',
+        sceneVista: 'cockpit_rover_dock',
         situationEmoji: '🛞',
         situationZh: '天线很远。我们怎么去？',
         situationPinyin: 'Tiānxiàn hěn yuǎn. Wǒmen zěnme qù?',
@@ -2180,7 +2180,7 @@ export const ODYSSEY_MISSIONS: SpaceOdysseyMission[] = [
       },
       {
         id: 'm7_s3',
-        sceneVista: 'mars_olympus',
+        sceneVista: 'cockpit_orbital_mars',
         situationEmoji: '🎉',
         situationZh: '天线修好了！现在可以联系地球了。大家高兴地说：',
         situationPinyin: 'Tiānxiàn xiūhǎo le! Xiànzài kěyǐ liánxì Dìqiú le. Dàjiā gāoxìng de shuō:',
@@ -2283,7 +2283,7 @@ export const ODYSSEY_MISSIONS: SpaceOdysseyMission[] = [
     titleSr: 'Plavi Zalazak i Novi Dom',
     titleEn: 'Blue Sunset & New Home',
     distanceLabel: 'Ares-9 Window · Blue Sunset',
-    vista: 'mars_sunset',
+    vista: 'cockpit_blue_dusk',
     hqTransmission: {
       id: 'hq_08',
       level: 8,
@@ -2309,7 +2309,7 @@ export const ODYSSEY_MISSIONS: SpaceOdysseyMission[] = [
     steps: [
       {
         id: 'm8_s1',
-        sceneVista: 'mars_sunset',
+        sceneVista: 'cockpit_blue_dusk',
         situationEmoji: '📞',
         situationZh: '蓝色日落时，我们给地球：',
         situationPinyin: 'Lánsè rìluò shí, wǒmen gěi Dìqiú:',
@@ -2395,7 +2395,7 @@ export const ODYSSEY_MISSIONS: SpaceOdysseyMission[] = [
       },
       {
         id: 'm8_s2',
-        sceneVista: 'mars_canyon_stars',
+        sceneVista: 'cockpit_night_stars',
         situationEmoji: '🌍',
         situationZh: '地球问：“你们在火星好吗？”',
         situationPinyin: 'Dìqiú wèn: "Nǐmen zài Huǒxīng hǎo ma?"',
