@@ -146,7 +146,7 @@ export const SpaceOdysseyGame: React.FC<SpaceOdysseyGameProps> = ({ user }) => {
   const [immersionMode, setImmersionMode] = useState<ImmersionMode>('pinyin');
   const [showEmojiHints, setShowEmojiHints] = useState<boolean>(true);
   const [studyAllWords, setStudyAllWords] = useState<boolean>(false);
-  const [showQuestionWords, setShowQuestionWords] = useState<boolean>(false);
+  const [showQuestionWords, setShowQuestionWords] = useState<boolean>(true);
   const [sfxMuted, setSfxMutedState] = useState<boolean>(() => getRpgSfxMuted());
 
   const [wrongOptionIds, setWrongOptionIds] = useState<string[]>([]);
@@ -170,6 +170,16 @@ export const SpaceOdysseyGame: React.FC<SpaceOdysseyGameProps> = ({ user }) => {
     [chineseMasteredIds.length]
   );
   const isShipDisabled = progress.hull <= 0 || progress.oxygen <= 0;
+  const effectiveHighestLevel = useMemo(() => {
+    const highestCompleted = ODYSSEY_MISSIONS.reduce(
+      (maxLvl, m) => (progress.completedMissionIds.includes(m.id) ? Math.max(maxLvl, m.level) : maxLvl),
+      0
+    );
+    return Math.min(
+      ODYSSEY_MISSIONS.length,
+      Math.max(progress.highestLevelUnlocked, highestCompleted + 1)
+    );
+  }, [progress.highestLevelUnlocked, progress.completedMissionIds]);
 
   // Hydrate Officer, Chinese Mastery, and Odyssey Progress on Login
   useEffect(() => {
@@ -279,7 +289,6 @@ export const SpaceOdysseyGame: React.FC<SpaceOdysseyGameProps> = ({ user }) => {
     setWrongOptionIds([]);
     setSolvedOptionId(null);
     setStudyAllWords(false);
-    setShowQuestionWords(false);
     setPalFeedback(null);
     setPalMood('awaiting');
   }, []);
@@ -298,25 +307,25 @@ export const SpaceOdysseyGame: React.FC<SpaceOdysseyGameProps> = ({ user }) => {
   const handleOpenDialogueForCrew = useCallback(
     (classId: HeroClassId) => {
       const matching = CREW_DIALOGUES.find(
-        (d) => d.crewClassId === classId && progress.highestLevelUnlocked >= d.unlockAtLevel
+        (d) => d.crewClassId === classId && effectiveHighestLevel >= d.unlockAtLevel
       );
       setIsOfficerModalOpen(false);
       setDialogueInitialTab('dialogues');
       setDialogueInitialId(matching ? matching.id : CREW_DIALOGUES[0].id);
       setIsDialogueModalOpen(true);
     },
-    [progress.highestLevelUnlocked]
+    [effectiveHighestLevel]
   );
 
   const selectSector = useCallback(
     (level: number) => {
-      if (level > progress.highestLevelUnlocked) return;
+      if (level > effectiveHighestLevel) return;
       playRpgSfx('transmission');
       setActiveLevel(level);
       setStepIndex(0);
       setMissionCleared(false);
       resetQuestionUi();
-      setFlightMode(level === 8 ? 'warp' : level === 4 ? 'dock' : 'cruise');
+      setFlightMode(level >= 8 ? 'warp' : level === 4 ? 'dock' : 'cruise');
       triggerCockpitFx('boost');
       if (!seenIntroLevelsRef.current.has(level)) {
         seenIntroLevelsRef.current.add(level);
@@ -333,7 +342,7 @@ export const SpaceOdysseyGame: React.FC<SpaceOdysseyGameProps> = ({ user }) => {
         }));
       }
     },
-    [progress.highestLevelUnlocked, resetQuestionUi, triggerCockpitFx, updateAndPersistProgress]
+    [effectiveHighestLevel, resetQuestionUi, triggerCockpitFx, updateAndPersistProgress]
   );
 
   const handleSelectOption = useCallback(
@@ -562,15 +571,15 @@ export const SpaceOdysseyGame: React.FC<SpaceOdysseyGameProps> = ({ user }) => {
     () =>
       CREW_DIALOGUES.find(
         (dlg) =>
-          progress.highestLevelUnlocked >= dlg.unlockAtLevel &&
+          effectiveHighestLevel >= dlg.unlockAtLevel &&
           !dlg.choices.some((c) => (progress.unlockedChapterIds || []).includes(c.createdChapter.id))
       ) || null,
-    [progress.highestLevelUnlocked, progress.unlockedChapterIds]
+    [effectiveHighestLevel, progress.unlockedChapterIds]
   );
 
   const unlockedChapterCount = (progress.unlockedChapterIds || []).length;
 
-  // Quiz Progress Math (dynamically across current Sol + entire 32-question Mars Odyssey)
+  // Quiz Progress Math (dynamically across current Sol + entire 50-question Mars Odyssey)
   const totalQuestions = ODYSSEY_MISSIONS.reduce((acc, m) => acc + m.steps.length, 0);
   const questionsBeforeCurrent = ODYSSEY_MISSIONS
     .filter((m) => m.level < activeLevel)
@@ -602,7 +611,7 @@ export const SpaceOdysseyGame: React.FC<SpaceOdysseyGameProps> = ({ user }) => {
       {/* ================================================================== */}
       <div className="border-b border-slate-800/90 bg-[#0A0E17] px-4 py-2.5 sm:px-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          {/* Station Title + Sol Jump Numbers (1-8) */}
+          {/* Station Title + Sol Jump Numbers (1-10) */}
           <div className="flex flex-wrap items-center gap-3">
             <h1 className="text-sm sm:text-base font-bold tracking-tight text-white whitespace-nowrap shrink-0">
               Ares-9 Mars Station · 火星九号基地{' '}
@@ -611,9 +620,10 @@ export const SpaceOdysseyGame: React.FC<SpaceOdysseyGameProps> = ({ user }) => {
 
             <div className="flex items-center gap-1 overflow-x-auto no-scrollbar">
               {ODYSSEY_MISSIONS.map((m) => {
-                const unlocked = m.level <= progress.highestLevelUnlocked;
+                const unlocked = m.level <= effectiveHighestLevel;
                 const completed = progress.completedMissionIds.includes(m.id);
                 const isCurrent = m.level === activeLevel;
+                const isMystery = m.level >= 9;
                 return (
                   <button
                     key={m.id}
@@ -624,16 +634,20 @@ export const SpaceOdysseyGame: React.FC<SpaceOdysseyGameProps> = ({ user }) => {
                     className={cn(
                       'inline-flex items-center justify-center gap-0.5 rounded-md px-2 py-1 font-mono text-xs tabular-nums transition-colors whitespace-nowrap shrink-0',
                       isCurrent
-                        ? 'bg-[#F4F5F7] text-slate-950 font-bold cursor-pointer'
+                        ? isMystery
+                          ? 'bg-amber-300 text-slate-950 font-bold cursor-pointer'
+                          : 'bg-[#F4F5F7] text-slate-950 font-bold cursor-pointer'
                         : unlocked
                           ? completed
                             ? 'text-emerald-400 hover:bg-slate-800 cursor-pointer'
-                            : 'text-slate-300 hover:bg-slate-800 cursor-pointer'
+                            : isMystery
+                              ? 'text-amber-300 hover:bg-slate-800 cursor-pointer'
+                              : 'text-slate-300 hover:bg-slate-800 cursor-pointer'
                           : 'text-slate-600 cursor-not-allowed'
                     )}
                   >
                     {!unlocked ? <Lock className="h-2.5 w-2.5" /> : completed ? <Check className="h-2.5 w-2.5" /> : null}
-                    <span>Sol {m.level}</span>
+                    <span>{isMystery ? `Sol ${m.level} 📡` : `Sol ${m.level}`}</span>
                   </button>
                 );
               })}
@@ -964,11 +978,17 @@ export const SpaceOdysseyGame: React.FC<SpaceOdysseyGameProps> = ({ user }) => {
             </div>
           ) : (
             <div className="space-y-3.5">
-              {/* COMPACT PAL / CREW COUNSELOR SITUATION PROMPT + WORD-BY-WORD TRANSLATOR */}
+              {/* COMPACT PAL / CREW COUNSELOR / MYSTERY SITUATION PROMPT + WORD-BY-WORD TRANSLATOR */}
               <div
                 className={cn(
                   'rounded-xl border bg-[#0D1320] overflow-hidden',
-                  currentStep.discussionMeta ? 'border-violet-500/40' : 'border-slate-800'
+                  currentStep.discussionMeta
+                    ? 'border-violet-500/40'
+                    : currentStep.questKind === 'mystery'
+                      ? 'border-amber-400/50 shadow-[0_0_24px_rgba(245,158,11,0.08)]'
+                      : currentStep.questKind === 'daily'
+                        ? 'border-emerald-500/30'
+                        : 'border-slate-800'
                 )}
               >
                 <div className="flex flex-wrap sm:flex-nowrap items-center gap-3 px-4 py-3">
@@ -999,7 +1019,9 @@ export const SpaceOdysseyGame: React.FC<SpaceOdysseyGameProps> = ({ user }) => {
                           ? 'border-rose-500 shadow-[0_0_16px_rgba(225,29,72,0.5)]'
                           : palMood === 'success'
                             ? 'border-emerald-500 shadow-[0_0_14px_rgba(16,185,129,0.35)]'
-                            : 'border-red-700/80 shadow-[0_0_12px_rgba(220,38,38,0.35)]'
+                            : currentStep.questKind === 'mystery'
+                              ? 'border-amber-400/85 shadow-[0_0_14px_rgba(245,158,11,0.38)]'
+                              : 'border-red-700/80 shadow-[0_0_12px_rgba(220,38,38,0.35)]'
                       )}
                     >
                       <img
@@ -1011,16 +1033,24 @@ export const SpaceOdysseyGame: React.FC<SpaceOdysseyGameProps> = ({ user }) => {
                     </div>
                   )}
 
-                  {/* Short HSK 1 Situation Text */}
+                  {/* HSK 1 Situation Text + Always-Visible Untruncated Pinyin */}
                   <div className="flex-1 min-w-[200px]">
-                    {currentStep.discussionMeta && (
+                    {currentStep.discussionMeta ? (
                       <div className="font-mono text-[11px] text-violet-300 mb-0.5 truncate">
                         Crew Discussion · Dr. Sofia Lin (林心怡) · {currentStep.discussionMeta.scenarioTagEn}
                       </div>
-                    )}
-                    <div className="flex items-center gap-2">
+                    ) : currentStep.questKind === 'mystery' ? (
+                      <div className="font-mono text-[11px] text-amber-300 mb-0.5 truncate">
+                        Mystery Signal Quest · 神秘信号任务 · {currentMission.distanceLabel}
+                      </div>
+                    ) : currentStep.questKind === 'daily' ? (
+                      <div className="font-mono text-[11px] text-emerald-300/90 mb-0.5 truncate">
+                        Mars Station Daily Routine · 火星日常任务
+                      </div>
+                    ) : null}
+                    <div className="flex items-start gap-2">
                       {showEmojiHints && (
-                        <span className="text-lg leading-none" aria-hidden="true">
+                        <span className="text-lg leading-snug shrink-0" aria-hidden="true">
                           {currentStep.situationEmoji}
                         </span>
                       )}
@@ -1029,13 +1059,11 @@ export const SpaceOdysseyGame: React.FC<SpaceOdysseyGameProps> = ({ user }) => {
                       </p>
                     </div>
 
-                    {immersionMode !== 'immersion' && (
-                      <p className="font-mono text-xs text-cyan-300/90 mt-0.5 truncate">
-                        {currentStep.situationPinyin}
-                      </p>
-                    )}
+                    <p className="font-mono text-xs text-cyan-300/95 mt-1 leading-relaxed break-words">
+                      {currentStep.situationPinyin}
+                    </p>
                     {(immersionMode === 'helper' || studyAllWords || Boolean(solvedOptionId)) && (
-                      <p className="text-xs text-slate-300 mt-0.5">
+                      <p className="text-xs text-slate-300 mt-1 leading-relaxed">
                         {currentStep.situationEn} · <span className="text-slate-400">{currentStep.situationSr}</span>
                       </p>
                     )}
@@ -1121,13 +1149,21 @@ export const SpaceOdysseyGame: React.FC<SpaceOdysseyGameProps> = ({ user }) => {
                           ))}
                         </div>
 
-                        <div className="border-t border-slate-800/80 pt-2 text-xs text-slate-300">
-                          <span className="font-mono text-[10px] uppercase tracking-wider text-amber-300 mr-2">
-                            Full Sentence
-                          </span>
-                          <span className="text-white font-medium">{currentStep.situationEn}</span>
-                          <span className="mx-2 text-slate-600">|</span>
-                          <span className="text-slate-400">{currentStep.situationSr}</span>
+                        <div className="border-t border-slate-800/80 pt-2.5 space-y-1 text-xs text-slate-300">
+                          <div className="font-mono text-[11px] text-cyan-300/95 leading-relaxed">
+                            <span className="text-[10px] uppercase tracking-wider text-slate-400 mr-2">
+                              Pinyin
+                            </span>
+                            {currentStep.situationPinyin}
+                          </div>
+                          <div className="leading-relaxed">
+                            <span className="font-mono text-[10px] uppercase tracking-wider text-amber-300 mr-2">
+                              Full Sentence
+                            </span>
+                            <span className="text-white font-medium">{currentStep.situationEn}</span>
+                            <span className="mx-2 text-slate-600">|</span>
+                            <span className="text-slate-400">{currentStep.situationSr}</span>
+                          </div>
                         </div>
                       </div>
                     </motion.div>
@@ -1611,7 +1647,7 @@ export const SpaceOdysseyGame: React.FC<SpaceOdysseyGameProps> = ({ user }) => {
         isOpen={isDialogueModalOpen}
         initialTab={dialogueInitialTab}
         initialDialogueId={dialogueInitialId}
-        highestLevelUnlocked={progress.highestLevelUnlocked}
+        highestLevelUnlocked={effectiveHighestLevel}
         unlockedChapterIds={progress.unlockedChapterIds || []}
         officerGender={officerGender}
         battleTag={battleTag}
