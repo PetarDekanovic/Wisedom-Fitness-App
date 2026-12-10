@@ -45,6 +45,8 @@ import { ChineseDictExplorerModal } from './ChineseDictExplorerModal';
 import { buildLinguisticChineseTranslation } from '../lib/chineseTranslatorEngine';
 import { ChineseRealLifeExamples } from './ChineseRealLifeExamples';
 import { ChineseAiTutorAlice } from './ChineseAiTutorAlice';
+import { ChineseQuoteLines } from './ChineseQuoteLines';
+import { formatChineseQuoteForDisplay } from '../utils/chineseQuoteFormatter';
 import {
   readLocalLanguageProgress,
   syncLanguageProgressOnLogin,
@@ -839,6 +841,8 @@ export const ChineseVocabView: React.FC<ChineseVocabViewProps> = ({ isDarkMode, 
   // Edit Modal State
   const [editingItem, setEditingItem] = useState<VocabItem | null>(null);
   const [editQuoteText, setEditQuoteText] = useState('');
+  const [editQuotePinyin, setEditQuotePinyin] = useState('');
+  const [editQuoteSerbian, setEditQuoteSerbian] = useState('');
   const [editQuoteTranslation, setEditQuoteTranslation] = useState('');
   const [editPinyin, setEditPinyin] = useState('');
   const [editVuk, setEditVuk] = useState('');
@@ -874,9 +878,20 @@ export const ChineseVocabView: React.FC<ChineseVocabViewProps> = ({ isDarkMode, 
   const openEditModal = (item: VocabItem, e?: React.MouseEvent) => {
     if (e) e.stopPropagation();
     const qInfo = getItemQuote(item);
+    const formatted = formatChineseQuoteForDisplay(qInfo);
+    const srText = formatted.sections
+      .filter((s) => s.lang === 'sr')
+      .map((s) => s.text)
+      .join(' ');
+    const enAndNotes = formatted.sections
+      .filter((s) => s.lang !== 'sr')
+      .map((s) => (s.lang === 'note' ? `${s.label}: ${s.text}` : s.text))
+      .join(' ');
     setEditingItem(item);
-    setEditQuoteText(qInfo.quote || '');
-    setEditQuoteTranslation(qInfo.serbian || qInfo.translation || '');
+    setEditQuoteText(formatted.hanziQuote || qInfo.quote || '');
+    setEditQuotePinyin(formatted.pinyin || qInfo.pinyin || '');
+    setEditQuoteSerbian(srText);
+    setEditQuoteTranslation(enAndNotes);
     setEditPinyin(getItemPinyin(item));
     setEditVuk(getItemVuk(item));
     setEditTranslation(getItemTranslation(item));
@@ -886,10 +901,14 @@ export const ChineseVocabView: React.FC<ChineseVocabViewProps> = ({ isDarkMode, 
   const handleSaveEdit = () => {
     if (!editingItem) return;
 
-    const quoteEntry = {
-      quote: editQuoteText,
-      translation: editQuoteTranslation,
-      serbian: editQuoteTranslation,
+    const cleanSr = editQuoteSerbian.trim();
+    const cleanEn = editQuoteTranslation.trim();
+    const quoteEntry: ChineseQuoteResult = {
+      quote: editQuoteText.trim(),
+      pinyin: editQuotePinyin.trim() || undefined,
+      serbian: cleanSr || undefined,
+      translation: cleanEn || '',
+      kind: getItemQuote(editingItem).kind,
     };
     const newQuotes = {
       ...customQuotes,
@@ -2416,19 +2435,17 @@ export const ChineseVocabView: React.FC<ChineseVocabViewProps> = ({ isDarkMode, 
                         "border-t pt-3 space-y-1.5",
                         isDarkMode ? "border-zinc-800" : "border-zinc-200"
                       )}>
-                        <p className={cn("text-sm font-bold leading-snug", isDarkMode ? "text-zinc-100" : "text-zinc-900")}>
+                        <p className={cn("text-[15px] font-extrabold leading-snug", isDarkMode ? "text-emerald-300" : "text-emerald-800")}>
                           🇭🇷 {getItemTranslation(item)}
                         </p>
-                        <p className={cn("text-xs font-medium", isDarkMode ? "text-zinc-300" : "text-zinc-600")}>
+                        <p className={cn("text-[13px] font-bold leading-snug", isDarkMode ? "text-sky-300" : "text-sky-700")}>
                           🇬🇧 {getItemEnglish(item)}
                         </p>
                         {(() => {
                           const quoteInfo = getItemQuote(item);
+                          const formattedQuote = formatChineseQuoteForDisplay(quoteInfo);
                           const quoteAudioId = `quote-${item.id}`;
                           const isSpeakingQuote = isPronouncing === quoteAudioId;
-                          const itemHanziSet = new Set(
-                            [...(item.char || '')].filter((ch) => /[\u4e00-\u9fff]/.test(ch))
-                          );
                           const badgeColors =
                             quoteInfo.kind === '成语'
                               ? isDarkMode
@@ -2450,18 +2467,18 @@ export const ChineseVocabView: React.FC<ChineseVocabViewProps> = ({ isDarkMode, 
 
                           return (
                             <div className={cn(
-                              "leading-snug border border-l-2 p-3 rounded-xl flex items-start justify-between gap-2 mt-2.5 transition-all",
+                              "leading-snug border border-l-2 p-3.5 rounded-xl flex items-start justify-between gap-2.5 mt-2.5 transition-all",
                               isDarkMode
-                                ? "bg-zinc-950/90 shadow-inner"
-                                : "bg-amber-50/70 shadow-sm",
+                                ? "bg-zinc-950/95 shadow-inner"
+                                : "bg-amber-50/75 shadow-sm",
                               accentBorder
                             )}>
-                              <div className="flex items-start gap-2 min-w-0">
+                              <div className="flex items-start gap-2 min-w-0 flex-1">
                                 <span className="text-sm shrink-0 mt-0.5">💡</span>
-                                <div className="space-y-1 min-w-0">
+                                <div className="space-y-1.5 min-w-0 flex-1">
                                   <div className="flex items-center gap-1.5 flex-wrap">
                                     <span className={cn(
-                                      "text-[9px] font-mono font-bold uppercase tracking-wider px-1.5 py-0.5 rounded border",
+                                      "text-[9px] font-mono font-extrabold uppercase tracking-wider px-1.5 py-0.5 rounded border",
                                       badgeColors
                                     )}>
                                       {quoteInfo.kind === '成语'
@@ -2471,48 +2488,11 @@ export const ChineseVocabView: React.FC<ChineseVocabViewProps> = ({ isDarkMode, 
                                           : '古训 Mudrost'}
                                     </span>
                                   </div>
-                                  <p className={cn(
-                                    "text-[13.5px] font-bold tracking-wide font-serif leading-relaxed",
-                                    isDarkMode ? "text-white" : "text-zinc-950"
-                                  )}>
-                                    {[...quoteInfo.quote].map((ch, cIdx) =>
-                                      itemHanziSet.has(ch) ? (
-                                        <span
-                                          key={cIdx}
-                                          className={cn(
-                                            "underline decoration-1 underline-offset-4",
-                                            isDarkMode ? "text-rose-400 decoration-rose-400/70" : "text-rose-600 decoration-rose-500/70"
-                                          )}
-                                        >
-                                          {ch}
-                                        </span>
-                                      ) : (
-                                        <React.Fragment key={cIdx}>{ch}</React.Fragment>
-                                      )
-                                    )}
-                                  </p>
-                                  {quoteInfo.pinyin && (
-                                    <p className={cn(
-                                      "text-[11px] font-mono font-semibold leading-snug",
-                                      isDarkMode ? "text-amber-300" : "text-amber-700"
-                                    )}>
-                                      {quoteInfo.pinyin}
-                                    </p>
-                                  )}
-                                  {quoteInfo.serbian && (
-                                    <p className={cn(
-                                      "text-[11px] font-semibold leading-snug",
-                                      isDarkMode ? "text-emerald-300" : "text-emerald-800"
-                                    )}>
-                                      {quoteInfo.serbian}
-                                    </p>
-                                  )}
-                                  <p className={cn(
-                                    "text-[11px] italic font-sans leading-snug",
-                                    isDarkMode ? "text-sky-300" : "text-sky-800"
-                                  )}>
-                                    "{quoteInfo.translation}"
-                                  </p>
+                                  <ChineseQuoteLines
+                                    quoteInfo={quoteInfo}
+                                    highlightChar={item.char}
+                                    isDarkMode={isDarkMode}
+                                  />
                                 </div>
                               </div>
                               <div className="flex flex-col items-center gap-1 shrink-0">
@@ -2520,7 +2500,7 @@ export const ChineseVocabView: React.FC<ChineseVocabViewProps> = ({ isDarkMode, 
                                   type="button"
                                   onClick={(e) => {
                                     e.stopPropagation();
-                                    speakChinese(quoteInfo.quote, quoteAudioId);
+                                    speakChinese(formattedQuote.hanziQuote, quoteAudioId);
                                   }}
                                   className={cn(
                                     "p-1.5 rounded-lg transition-all shrink-0 cursor-pointer",
@@ -2553,7 +2533,10 @@ export const ChineseVocabView: React.FC<ChineseVocabViewProps> = ({ isDarkMode, 
                                   type="button"
                                   onClick={(e) => {
                                     e.stopPropagation();
-                                    const qText = `📜 Izreka: ${quoteInfo.quote}${quoteInfo.pinyin ? `\n${quoteInfo.pinyin}` : ''}${quoteInfo.serbian ? `\n${quoteInfo.serbian}` : ''}\n"${quoteInfo.translation}"\n\n✨ WiseFit Sanctuary #WiseFit #ChineseQuote`;
+                                    const sectionLines = formattedQuote.sections
+                                      .map((s) => `${s.label}: ${s.text}`)
+                                      .join('\n');
+                                    const qText = `📜 Izreka: ${formattedQuote.hanziQuote}${formattedQuote.pinyin ? `\n${formattedQuote.pinyin}` : ''}${sectionLines ? `\n${sectionLines}` : ''}\n\n✨ WiseFit Sanctuary #WiseFit #ChineseQuote`;
                                     handleCopyConfigText(qText);
                                   }}
                                   className={cn(
@@ -2977,11 +2960,11 @@ export const ChineseVocabView: React.FC<ChineseVocabViewProps> = ({ isDarkMode, 
                               Vuk Transkripcija: <span className="text-zinc-300 italic">{aiTranslationResult.vukPhonetic}</span>
                             </p>
                           )}
-                          <p className="text-xs sm:text-sm font-medium text-emerald-300">
-                            🇷🇸 Značenje: <span className="text-white">{aiTranslationResult.serbian}</span>
+                          <p className="text-xs sm:text-sm font-bold text-emerald-300">
+                            🇭🇷 HR/SR: <span className="font-extrabold text-emerald-200">{aiTranslationResult.serbian}</span>
                           </p>
-                          <p className="text-xs text-zinc-400 italic">
-                            🇬🇧 Izvorni engleski: "{aiTranslationResult.english}"
+                          <p className="text-xs sm:text-sm font-bold text-sky-300">
+                            🇬🇧 English: <span className="font-bold text-sky-200">{aiTranslationResult.english}</span>
                           </p>
                           {aiTranslationResult.chineseTraditional && aiTranslationResult.chineseTraditional !== aiTranslationResult.chinese && (
                             <p className="text-[11px] font-mono text-zinc-500">
@@ -3114,11 +3097,11 @@ export const ChineseVocabView: React.FC<ChineseVocabViewProps> = ({ isDarkMode, 
                                       [{w.vuk}]
                                     </div>
                                   )}
-                                  <div className="text-xs text-white font-medium">
-                                    {w.serbian}
+                                  <div className="text-xs text-emerald-300 font-extrabold">
+                                    🇭🇷 {w.serbian}
                                   </div>
-                                  <div className="text-[10px] text-zinc-400 italic">
-                                    {w.english}
+                                  <div className="text-[11px] text-sky-300 font-bold">
+                                    🇬🇧 {w.english}
                                   </div>
                                 </div>
 
@@ -4377,13 +4360,13 @@ export const ChineseVocabView: React.FC<ChineseVocabViewProps> = ({ isDarkMode, 
                       </div>
 
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs font-sans pt-2 border-t border-white/10">
-                        <div className="p-2.5 rounded-xl bg-black/20 border border-white/5 space-y-0.5">
-                          <span className="text-[10px] font-mono font-bold uppercase text-amber-400">🇭🇷 Značenje (Srpski/Hrvatski):</span>
-                          <p className="font-bold text-sm text-white">{getItemTranslation(roundQuestions[questionIdx].vocab)}</p>
+                        <div className="p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-400/25 space-y-0.5">
+                          <span className="text-[10px] font-mono font-extrabold uppercase text-emerald-400">🇭🇷 Značenje (Srpski/Hrvatski):</span>
+                          <p className="font-extrabold text-sm text-emerald-200">{getItemTranslation(roundQuestions[questionIdx].vocab)}</p>
                         </div>
-                        <div className="p-2.5 rounded-xl bg-black/20 border border-white/5 space-y-0.5">
-                          <span className="text-[10px] font-mono font-bold uppercase text-blue-400">🇬🇧 English Translation:</span>
-                          <p className="font-bold text-sm text-white">{getItemEnglish(roundQuestions[questionIdx].vocab)}</p>
+                        <div className="p-2.5 rounded-xl bg-sky-500/10 border border-sky-400/25 space-y-0.5">
+                          <span className="text-[10px] font-mono font-extrabold uppercase text-sky-400">🇬🇧 English Translation:</span>
+                          <p className="font-extrabold text-sm text-sky-200">{getItemEnglish(roundQuestions[questionIdx].vocab)}</p>
                         </div>
                       </div>
 
@@ -4404,12 +4387,16 @@ export const ChineseVocabView: React.FC<ChineseVocabViewProps> = ({ isDarkMode, 
                         const qItem = roundQuestions[questionIdx].vocab;
                         const quoteInfo = getItemQuote(qItem);
                         return (
-                          <div className="p-3 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-xs space-y-1">
-                            <div className="flex items-center gap-1.5 text-amber-400 font-mono font-bold text-[10px] uppercase">
+                          <div className="p-3.5 rounded-2xl bg-zinc-950/75 border border-amber-500/25 text-xs space-y-1.5">
+                            <div className="flex items-center gap-1.5 text-amber-400 font-mono font-extrabold text-[10px] uppercase">
                               <Sparkles className="w-3.5 h-3.5" /> Mudrost i primer upotrebe:
                             </div>
-                            <p className="font-serif font-bold text-amber-200">{quoteInfo.quote}</p>
-                            <p className="text-[11px] italic text-amber-300/80">"{quoteInfo.translation}"</p>
+                            <ChineseQuoteLines
+                              quoteInfo={quoteInfo}
+                              highlightChar={qItem.char}
+                              isDarkMode={true}
+                              compact
+                            />
                           </div>
                         );
                       })()}
@@ -4958,26 +4945,26 @@ export const ChineseVocabView: React.FC<ChineseVocabViewProps> = ({ isDarkMode, 
 
                   <div className="grid grid-cols-2 gap-3 pt-1">
                     <div className="space-y-1">
-                      <label className="text-[10px] font-bold text-zinc-400 font-mono">🇭🇷 Prevod (Srpski):</label>
+                      <label className="text-[10px] font-bold text-emerald-500 dark:text-emerald-300 font-mono">🇭🇷 Prevod (Srpski/Hrvatski):</label>
                       <input
                         type="text"
                         value={editTranslation}
                         onChange={(e) => setEditTranslation(e.target.value)}
                         className={cn(
-                          "w-full px-3 py-2 rounded-xl border text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-amber-500",
-                          isDarkMode ? "bg-zinc-800 border-zinc-700 text-white" : "bg-white border-zinc-300 text-zinc-900"
+                          "w-full px-3 py-2 rounded-xl border text-xs font-bold focus:outline-none focus:ring-2 focus:ring-emerald-500",
+                          isDarkMode ? "bg-zinc-800 border-emerald-500/30 text-emerald-200" : "bg-white border-emerald-300 text-emerald-900"
                         )}
                       />
                     </div>
                     <div className="space-y-1">
-                      <label className="text-[10px] font-bold text-zinc-400 font-mono">🇬🇧 Prevod (Engleski):</label>
+                      <label className="text-[10px] font-bold text-sky-500 dark:text-sky-300 font-mono">🇬🇧 Prevod (Engleski):</label>
                       <input
                         type="text"
                         value={editEnglish}
                         onChange={(e) => setEditEnglish(e.target.value)}
                         className={cn(
-                          "w-full px-3 py-2 rounded-xl border text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-amber-500",
-                          isDarkMode ? "bg-zinc-800 border-zinc-700 text-white" : "bg-white border-zinc-300 text-zinc-900"
+                          "w-full px-3 py-2 rounded-xl border text-xs font-bold focus:outline-none focus:ring-2 focus:ring-sky-500",
+                          isDarkMode ? "bg-zinc-800 border-sky-500/30 text-sky-200" : "bg-white border-sky-300 text-sky-900"
                         )}
                       />
                     </div>
@@ -4990,26 +4977,53 @@ export const ChineseVocabView: React.FC<ChineseVocabViewProps> = ({ isDarkMode, 
                     📜 Wise Quote / Mudra Izreka u Kvizu
                   </h4>
                   <div className="space-y-1">
-                    <label className="text-[10px] font-bold text-amber-600 dark:text-amber-300 font-mono">Mudra Izreka (Kineski / Citati):</label>
+                    <label className="text-[10px] font-bold text-amber-600 dark:text-amber-300 font-mono">Mudra Izreka (Kineski Hanzi):</label>
                     <textarea
                       rows={2}
                       value={editQuoteText}
                       onChange={(e) => setEditQuoteText(e.target.value)}
                       className={cn(
-                        "w-full px-3 py-2 rounded-xl border text-xs font-serif font-semibold focus:outline-none focus:ring-2 focus:ring-amber-500",
-                        isDarkMode ? "bg-zinc-800 border-zinc-700 text-amber-200" : "bg-white border-zinc-300 text-zinc-900"
+                        "w-full px-3 py-2 rounded-xl border text-xs font-serif font-bold focus:outline-none focus:ring-2 focus:ring-amber-500",
+                        isDarkMode ? "bg-zinc-800 border-zinc-700 text-white" : "bg-white border-zinc-300 text-zinc-900"
                       )}
                     />
                   </div>
                   <div className="space-y-1">
-                    <label className="text-[10px] font-bold text-amber-600 dark:text-amber-300 font-mono">Prevod i Značenje Izreke:</label>
+                    <label className="text-[10px] font-bold text-amber-500 dark:text-amber-300 font-mono">Pinyin Izreke (opciono):</label>
+                    <input
+                      type="text"
+                      value={editQuotePinyin}
+                      onChange={(e) => setEditQuotePinyin(e.target.value)}
+                      placeholder="npr. Wūguī bù xiào biē, dōu zài ní lǐ xiē."
+                      className={cn(
+                        "w-full px-3 py-2 rounded-xl border text-xs font-mono font-bold focus:outline-none focus:ring-2 focus:ring-amber-500",
+                        isDarkMode ? "bg-zinc-800 border-amber-500/30 text-amber-300" : "bg-white border-amber-300 text-amber-900"
+                      )}
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-[10px] font-bold text-emerald-500 dark:text-emerald-300 font-mono">🇭🇷 Prevod Izreke (Srpski / Hrvatski):</label>
+                    <textarea
+                      rows={2}
+                      value={editQuoteSerbian}
+                      onChange={(e) => setEditQuoteSerbian(e.target.value)}
+                      placeholder="Prevod na srpski/hrvatski..."
+                      className={cn(
+                        "w-full px-3 py-2 rounded-xl border text-xs font-bold focus:outline-none focus:ring-2 focus:ring-emerald-500",
+                        isDarkMode ? "bg-zinc-800 border-emerald-500/30 text-emerald-200" : "bg-white border-emerald-300 text-emerald-900"
+                      )}
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-[10px] font-bold text-sky-500 dark:text-sky-300 font-mono">🇬🇧 Prevod Izreke (Engleski & Napomena):</label>
                     <textarea
                       rows={2}
                       value={editQuoteTranslation}
                       onChange={(e) => setEditQuoteTranslation(e.target.value)}
+                      placeholder="English meaning (optional Rhyme & Rhythm note)..."
                       className={cn(
-                        "w-full px-3 py-2 rounded-xl border text-xs italic focus:outline-none focus:ring-2 focus:ring-amber-500",
-                        isDarkMode ? "bg-zinc-800 border-zinc-700 text-amber-100" : "bg-white border-zinc-300 text-zinc-900"
+                        "w-full px-3 py-2 rounded-xl border text-xs font-bold focus:outline-none focus:ring-2 focus:ring-sky-500",
+                        isDarkMode ? "bg-zinc-800 border-sky-500/30 text-sky-200" : "bg-white border-sky-300 text-sky-900"
                       )}
                     />
                   </div>

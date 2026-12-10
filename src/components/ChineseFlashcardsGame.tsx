@@ -42,6 +42,7 @@ import {
 import { cn } from '../lib/utils';
 import type { VocabItem } from '../data/chineseVocabData';
 import { getChineseQuoteForItem } from '../data/chineseVocabData';
+import { ChineseQuoteLines } from './ChineseQuoteLines';
 import {
   loadMoviesBooksDataset,
   MOVIES_BOOKS_TIERS,
@@ -2229,12 +2230,18 @@ ${item.radical ? `• Radikal: ${item.radical}\n` : ''}${quote?.quote ? `• Mud
                         )}
                       </div>
                       
-                      <h3 className="text-2xl sm:text-3xl font-black text-white">
-                        {currentCard.translation}
+                      <h3 className={cn(
+                        "text-2xl sm:text-3xl font-black",
+                        isDarkMode ? "text-emerald-300" : "text-emerald-700"
+                      )}>
+                        🇭🇷 {currentCard.translation}
                       </h3>
 
-                      <p className="text-sm font-semibold text-zinc-400">
-                        Engleski: <span className="text-blue-300">{currentCard.english}</span>
+                      <p className={cn(
+                        "text-sm font-bold",
+                        isDarkMode ? "text-sky-300" : "text-sky-700"
+                      )}>
+                        🇬🇧 {currentCard.english}
                       </p>
 
                       {/* Visual Tip Mnemonic */}
@@ -2255,58 +2262,20 @@ ${item.radical ? `• Radikal: ${item.radical}\n` : ''}${quote?.quote ? `• Mud
                       {(() => {
                         const q = resolveQuote(currentCard);
                         if (!q) return null;
-                        const cardHanziSet = new Set(
-                          [...(currentCard.char || '')].filter((ch) => /[\u4e00-\u9fff]/.test(ch))
-                        );
                         return (
                           <div className={cn(
-                            "p-3.5 rounded-2xl border border-l-2 text-xs max-w-lg mx-auto text-left space-y-1",
+                            "p-3.5 rounded-2xl border border-l-2 text-xs max-w-lg mx-auto text-left",
                             isDarkMode
-                              ? "bg-zinc-950/90 border-rose-400/30 border-l-rose-400"
+                              ? "bg-zinc-950/95 border-rose-400/30 border-l-rose-400"
                               : "bg-amber-50/90 border-amber-300 border-l-rose-500"
                           )}>
-                            <p className={cn(
-                              "font-serif font-bold text-sm leading-snug",
-                              isDarkMode ? "text-white" : "text-zinc-950"
-                            )}>
-                              💡 {[...q.quote].map((ch, idx) =>
-                                cardHanziSet.has(ch) ? (
-                                  <span
-                                    key={idx}
-                                    className={cn(
-                                      "underline decoration-1 underline-offset-4",
-                                      isDarkMode ? "text-rose-400 decoration-rose-400/70" : "text-rose-600 decoration-rose-500/70"
-                                    )}
-                                  >
-                                    {ch}
-                                  </span>
-                                ) : (
-                                  <React.Fragment key={idx}>{ch}</React.Fragment>
-                                )
-                              )}
-                            </p>
-                            {q.pinyin && (
-                              <p className={cn(
-                                "text-[11px] font-mono font-semibold",
-                                isDarkMode ? "text-amber-300" : "text-amber-700"
-                              )}>
-                                {q.pinyin}
-                              </p>
-                            )}
-                            {q.serbian && (
-                              <p className={cn(
-                                "text-[11px] font-semibold",
-                                isDarkMode ? "text-emerald-300" : "text-emerald-800"
-                              )}>
-                                🇷🇸 {q.serbian}
-                              </p>
-                            )}
-                            <p className={cn(
-                              "text-[11px] italic",
-                              isDarkMode ? "text-sky-300" : "text-sky-800"
-                            )}>
-                              🇬🇧 "{q.translation}"
-                            </p>
+                            <ChineseQuoteLines
+                              quoteInfo={q}
+                              highlightChar={currentCard.char}
+                              isDarkMode={isDarkMode}
+                              compact
+                              showQuoteIcon
+                            />
                           </div>
                         );
                       })()}

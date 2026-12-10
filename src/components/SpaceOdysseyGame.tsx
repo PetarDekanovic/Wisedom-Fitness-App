@@ -1059,12 +1059,14 @@ export const SpaceOdysseyGame: React.FC<SpaceOdysseyGameProps> = ({ user }) => {
                       </p>
                     </div>
 
-                    <p className="font-mono text-xs text-cyan-300/95 mt-1 leading-relaxed break-words">
+                    <p className="font-mono text-xs font-bold text-amber-300 mt-1 leading-relaxed break-words">
                       {currentStep.situationPinyin}
                     </p>
-                    {(immersionMode === 'helper' || studyAllWords || Boolean(solvedOptionId)) && (
-                      <p className="text-xs text-slate-300 mt-1 leading-relaxed">
-                        {currentStep.situationEn} · <span className="text-slate-400">{currentStep.situationSr}</span>
+                    {!showQuestionWords && (immersionMode === 'helper' || studyAllWords || Boolean(solvedOptionId)) && (
+                      <p className="text-xs mt-1 leading-relaxed">
+                        <span className="font-bold text-sky-300">{currentStep.situationEn}</span>
+                        <span className="mx-1.5 text-slate-600">·</span>
+                        <span className="font-bold text-emerald-300">{currentStep.situationSr}</span>
                       </p>
                     )}
                   </div>
@@ -1139,30 +1141,30 @@ export const SpaceOdysseyGame: React.FC<SpaceOdysseyGameProps> = ({ user }) => {
                                 </div>
                                 <Volume2 className="h-3 w-3 text-slate-500 group-hover:text-cyan-300 shrink-0" />
                               </div>
-                              <div className="font-mono text-[11px] text-cyan-300 mt-0.5">
-                                {w.pinyin} <span className="text-slate-500">({w.vuk})</span>
+                              <div className="font-mono text-[11px] font-bold text-amber-300 mt-0.5">
+                                {w.pinyin} <span className="text-slate-400 font-normal">({w.vuk})</span>
                               </div>
-                              <div className="text-[11px] text-slate-200 mt-0.5">
-                                {w.en} · <span className="text-slate-400">{w.sr}</span>
+                              <div className="text-[11px] mt-0.5 leading-snug">
+                                <span className="font-bold text-sky-300">{w.en}</span>
+                                <span className="mx-1 text-slate-600">·</span>
+                                <span className="font-bold text-emerald-300">{w.sr}</span>
                               </div>
                             </button>
                           ))}
                         </div>
 
-                        <div className="border-t border-slate-800/80 pt-2.5 space-y-1 text-xs text-slate-300">
-                          <div className="font-mono text-[11px] text-cyan-300/95 leading-relaxed">
-                            <span className="text-[10px] uppercase tracking-wider text-slate-400 mr-2">
-                              Pinyin
+                        <div className="border-t border-slate-800/80 pt-2.5 space-y-1 text-xs">
+                          <div className="leading-relaxed">
+                            <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-sky-400 mr-2">
+                              🇬🇧 EN
                             </span>
-                            {currentStep.situationPinyin}
+                            <span className="text-sky-200 font-bold">{currentStep.situationEn}</span>
                           </div>
                           <div className="leading-relaxed">
-                            <span className="font-mono text-[10px] uppercase tracking-wider text-amber-300 mr-2">
-                              Full Sentence
+                            <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-emerald-400 mr-2">
+                              🇭🇷 HR/SR
                             </span>
-                            <span className="text-white font-medium">{currentStep.situationEn}</span>
-                            <span className="mx-2 text-slate-600">|</span>
-                            <span className="text-slate-400">{currentStep.situationSr}</span>
+                            <span className="text-emerald-200 font-bold">{currentStep.situationSr}</span>
                           </div>
                         </div>
                       </div>
@@ -1237,18 +1239,20 @@ export const SpaceOdysseyGame: React.FC<SpaceOdysseyGameProps> = ({ user }) => {
                             {opt.zh}
                           </span>
                           {showPinyin && (
-                            <span className="font-mono text-xs text-cyan-300">
+                            <span className="font-mono text-xs font-bold text-amber-300">
                               {opt.pinyin}
                             </span>
                           )}
                         </div>
 
                         {showTranslation ? (
-                          <div className="text-xs text-slate-300 mt-0.5 truncate">
-                            {opt.en} · <span className="text-slate-400">{opt.sr}</span>
+                          <div className="text-xs mt-0.5 leading-snug">
+                            <span className="font-bold text-sky-300">{opt.en}</span>
+                            <span className="mx-1.5 text-slate-600">·</span>
+                            <span className="font-bold text-emerald-300">{opt.sr}</span>
                           </div>
                         ) : (
-                          <div className="font-mono text-[11px] text-slate-500 mt-0.5">
+                          <div className="font-mono text-[11px] text-slate-400 mt-0.5">
                             {opt.vuk}
                           </div>
                         )}
@@ -1297,8 +1301,10 @@ export const SpaceOdysseyGame: React.FC<SpaceOdysseyGameProps> = ({ user }) => {
                         {palFeedback.tone === 'success' ? '✓ ' : '▲ '}
                         {palFeedback.zh}
                       </div>
-                      <div className="text-xs text-slate-300 mt-0.5">
-                        {palFeedback.en} · <span className="text-slate-400">{palFeedback.sr}</span>
+                      <div className="text-xs mt-0.5 leading-relaxed">
+                        <span className="font-bold text-sky-300">{palFeedback.en}</span>
+                        <span className="mx-1.5 text-slate-600">·</span>
+                        <span className="font-bold text-emerald-300">{palFeedback.sr}</span>
                       </div>
                     </div>
 
