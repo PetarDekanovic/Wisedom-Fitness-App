@@ -46,6 +46,7 @@ import { HEBREW_VOCAB_EXPANDED, HebrewVocabItem, getHebrewQuoteForItem, HEBREW_F
 import { HEBREW_PROVERBS_AND_IDIOMS, stripNikud, type HebrewProverbType } from '../data/hebrewProverbsAndIdioms';
 import { HebrewFlashcardsGame, type GameMode } from './HebrewFlashcardsGame';
 import { HebrewDictExplorerModal } from './HebrewDictExplorerModal';
+import { StarOfDavidIcon } from './StarOfDavidIcon';
 import {
   readLocalLanguageProgress,
   syncLanguageProgressOnLogin,
@@ -2550,12 +2551,21 @@ export const HebrewVocabView: React.FC<HebrewVocabViewProps> = ({ isDarkMode, is
           <motion.div key="proverbs-view" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="space-y-6">
             {/* Hero Banner */}
             <div className={cn(
-              "p-6 rounded-3xl border space-y-3 shadow-lg",
+              "relative overflow-hidden p-6 rounded-3xl border space-y-3 shadow-lg",
               isDarkMode
                 ? "bg-gradient-to-r from-amber-950/45 via-indigo-950/35 to-zinc-950 border-amber-500/35"
                 : "bg-gradient-to-r from-amber-50 via-indigo-50 to-white border-amber-200"
             )}>
-              <div className="flex items-center justify-between gap-3 flex-wrap">
+              <div className="absolute -right-6 -top-6 pointer-events-none select-none">
+                <StarOfDavidIcon
+                  className={cn(
+                    "w-44 h-44",
+                    isDarkMode ? "text-cyan-300/[0.11]" : "text-indigo-500/[0.10]"
+                  )}
+                  strokeWidth={2.5}
+                />
+              </div>
+              <div className="relative z-10 flex items-center justify-between gap-3 flex-wrap">
                 <div className="space-y-1">
                   <div className="flex items-center gap-2 flex-wrap">
                     <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-black uppercase bg-amber-500/20 text-amber-400 border border-amber-500/35">
@@ -2626,13 +2636,22 @@ export const HebrewVocabView: React.FC<HebrewVocabViewProps> = ({ isDarkMode, is
                   <div
                     key={p.id}
                     className={cn(
-                      "p-5 rounded-3xl border space-y-3 flex flex-col justify-between transition-all hover:scale-[1.005] shadow-sm",
+                      "relative overflow-hidden p-5 rounded-3xl border space-y-3 flex flex-col justify-between transition-all hover:scale-[1.005] shadow-sm",
                       isDarkMode
                         ? "bg-gradient-to-br from-zinc-900 via-indigo-950/20 to-zinc-950 border-zinc-800 hover:border-amber-500/45"
                         : "bg-gradient-to-br from-white via-amber-50/35 to-indigo-50/30 border-zinc-200 hover:border-amber-400"
                     )}
                   >
-                    <div className="space-y-2.5">
+                    <div className="absolute -right-5 -bottom-5 pointer-events-none select-none">
+                      <StarOfDavidIcon
+                        className={cn(
+                          "w-32 h-32",
+                          isDarkMode ? "text-cyan-300/[0.08]" : "text-indigo-500/[0.08]"
+                        )}
+                        strokeWidth={2.4}
+                      />
+                    </div>
+                    <div className="relative z-10 space-y-2.5">
                       <div className="flex items-center justify-between gap-2 flex-wrap">
                         <span className={cn("text-[10px] font-mono font-black uppercase px-2.5 py-1 rounded-full border", isDarkMode ? st.dark : st.light)}>
                           {st.emoji} {st.label}

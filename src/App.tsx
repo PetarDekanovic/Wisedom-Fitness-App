@@ -109,7 +109,20 @@ import {
 } from 'recharts';
 import { format, subDays, startOfToday, getDay } from 'date-fns';
 import { cn } from './lib/utils';
+import { StarOfDavidIcon } from './components/StarOfDavidIcon';
 import type { Workout, DailyStats, Exercise, WorkoutSet, DayPlan, PlannedExercise, UserProfile, ChatMessage, Quote, WorkoutComment, Article, ArticleComment } from './types';
+
+const isJewishQuoteItem = (
+  q?: { source?: string; category?: string; author?: string } | null
+): boolean =>
+  Boolean(
+    q &&
+      (q.source === 'Jewish' ||
+        q.category === 'jewish' ||
+        /\b(proverbs|talmud|pirkei avot|mishlei|rabbi|king solomon|ecclesiastes|psalms|torah|midrash)\b/i.test(
+          q.author || ''
+        ))
+  );
 import { auth, db, storage, googleProvider, signInWithPopup, signOut } from './firebase';
 import { onAuthStateChanged, User as FirebaseUser } from 'firebase/auth';
 import { 
@@ -6487,8 +6500,8 @@ Keep your response structured, insightful, clear, and grounded in psychological 
                     ? (isDarkMode ? "bg-amber-900/10 border-amber-500/30 shadow-[0_0_20px_rgba(245,158,11,0.1)]" : "bg-amber-50/50 border-amber-200 shadow-sm")
                     : currentQuote.source === 'Machiavelli'
                       ? (isDarkMode ? "bg-red-900/10 border-red-500/30 shadow-[0_0_20px_rgba(239,68,68,0.1)]" : "bg-red-50/50 border-red-200 shadow-sm")
-                      : currentQuote.source === 'Jewish'
-                        ? (isDarkMode ? "bg-cyan-900/10 border-cyan-500/30 shadow-[0_0_20px_rgba(6,182,212,0.1)]" : "bg-cyan-50/50 border-cyan-200 shadow-sm")
+                      : isJewishQuoteItem(currentQuote)
+                        ? (isDarkMode ? "bg-cyan-950/25 border-cyan-500/35 shadow-[0_0_24px_rgba(6,182,212,0.14)]" : "bg-cyan-50/60 border-cyan-200 shadow-sm")
                         : currentQuote.source === 'Latin'
                           ? (isDarkMode ? "bg-slate-900/10 border-slate-500/30 shadow-[0_0_20px_rgba(100,116,139,0.1)]" : "bg-slate-50/50 border-slate-200 shadow-sm")
                           : currentQuote.category === 'finance'
@@ -6500,15 +6513,31 @@ Keep your response structured, insightful, clear, and grounded in psychological 
                           : (isDarkMode ? "bg-zinc-900/60 border-zinc-800/50" : "bg-white/80 border-zinc-200 shadow-sm")
                 )}
               >
-                <div className="absolute top-[-20px] right-[-20px] opacity-10">
+                {isJewishQuoteItem(currentQuote) && (
+                  <div className="absolute inset-0 flex items-center justify-center pointer-events-none select-none overflow-hidden">
+                    <StarOfDavidIcon
+                      className={cn(
+                        "w-64 h-64 sm:w-72 sm:h-72 transition-opacity duration-500",
+                        isDarkMode ? "text-cyan-400/[0.11]" : "text-cyan-600/[0.11]"
+                      )}
+                      strokeWidth={2.2}
+                    />
+                  </div>
+                )}
+                <div className={cn(
+                  "absolute pointer-events-none select-none",
+                  isJewishQuoteItem(currentQuote)
+                    ? "top-[-14px] right-[-14px] opacity-[0.20]"
+                    : "top-[-20px] right-[-20px] opacity-10"
+                )}>
                   {currentQuote.source === 'Irish' ? (
                     <Clover className="w-24 h-24 text-emerald-500" />
                   ) : currentQuote.source === 'Machiavelli' ? (
                     <Sword className="w-24 h-24 text-red-500" />
                   ) : currentQuote.source === 'Legendary' ? (
                     <Trophy className="w-24 h-24 text-amber-500" />
-                  ) : currentQuote.source === 'Jewish' ? (
-                    <Star className="w-24 h-24 text-cyan-500" />
+                  ) : isJewishQuoteItem(currentQuote) ? (
+                    <StarOfDavidIcon className="w-28 h-28 text-cyan-400" strokeWidth={3} />
                   ) : currentQuote.source === 'Latin' ? (
                     <Scroll className="w-24 h-24 text-slate-500" />
                   ) : currentQuote.source === 'Christian' ? (
@@ -6614,10 +6643,13 @@ Keep your response structured, insightful, clear, and grounded in psychological 
                           {currentQuote.jewishParallel && (
                             <div className={cn(
                               "p-3 rounded-xl border text-[10px] leading-relaxed text-center relative overflow-hidden transition-all duration-500",
-                              isDarkMode ? "bg-amber-500/5 border-amber-500/10 text-amber-300" : "bg-amber-50 border-amber-100 text-amber-600"
+                              isDarkMode ? "bg-amber-500/5 border-amber-500/15 text-amber-300" : "bg-amber-50 border-amber-100 text-amber-600"
                             )}>
-                              <p className="font-bold mb-1 uppercase tracking-widest text-[8px] text-amber-500 opacity-80">Jewish Parallel</p>
-                              <span className="italic">{currentQuote.jewishParallel}</span>
+                              <div className="absolute -right-3 -bottom-3 pointer-events-none select-none opacity-15">
+                                <StarOfDavidIcon className="w-16 h-16 text-amber-400" strokeWidth={3} />
+                              </div>
+                              <p className="relative z-10 font-bold mb-1 uppercase tracking-widest text-[8px] text-amber-500 opacity-80">Jewish Parallel</p>
+                              <span className="relative z-10 italic">{currentQuote.jewishParallel}</span>
                             </div>
                           )}
                         </div>
@@ -10448,15 +10480,28 @@ Keep your response structured, insightful, clear, and grounded in psychological 
                                   "p-5 rounded-3xl border transition-all relative group overflow-hidden",
                                   isGirlyMode
                                     ? "bg-white/60 border-pink-100 shadow-sm"
-                                    : quote.category === 'finance'
-                                      ? (isDarkMode ? "bg-emerald-900/20 border-emerald-800/50" : "bg-emerald-50/50 border-emerald-200 shadow-sm")
-                                      : (quote.isCustom || quote.isAI)
-                                        ? (isDarkMode ? "bg-purple-900/20 border-purple-800/50" : "bg-purple-50/50 border-purple-200 shadow-sm")
-                                        : quote.wisdomGrade
-                                          ? (isDarkMode ? "bg-yellow-900/20 border-yellow-800/50" : "bg-yellow-50/50 border-yellow-200 shadow-sm")
-                                          : (isDarkMode ? "bg-zinc-900/60 border-zinc-800/50" : "bg-white border-zinc-200 shadow-sm")
+                                    : isJewishQuoteItem(quote)
+                                      ? (isDarkMode ? "bg-cyan-950/25 border-cyan-500/35" : "bg-cyan-50/60 border-cyan-200 shadow-sm")
+                                      : quote.category === 'finance'
+                                        ? (isDarkMode ? "bg-emerald-900/20 border-emerald-800/50" : "bg-emerald-50/50 border-emerald-200 shadow-sm")
+                                        : (quote.isCustom || quote.isAI)
+                                          ? (isDarkMode ? "bg-purple-900/20 border-purple-800/50" : "bg-purple-50/50 border-purple-200 shadow-sm")
+                                          : quote.wisdomGrade
+                                            ? (isDarkMode ? "bg-yellow-900/20 border-yellow-800/50" : "bg-yellow-50/50 border-yellow-200 shadow-sm")
+                                            : (isDarkMode ? "bg-zinc-900/60 border-zinc-800/50" : "bg-white border-zinc-200 shadow-sm")
                                 )}
                               >
+                                {isJewishQuoteItem(quote) && (
+                                  <div className="absolute -right-4 -bottom-4 pointer-events-none select-none">
+                                    <StarOfDavidIcon
+                                      className={cn(
+                                        "w-28 h-28",
+                                        isDarkMode ? "text-cyan-400/[0.12]" : "text-cyan-600/[0.12]"
+                                      )}
+                                      strokeWidth={2.5}
+                                    />
+                                  </div>
+                                )}
                                 <div className={cn(
                                   "absolute top-1 right-1 h-10 flex items-center gap-2 px-3 transition-opacity",
                                   isLibrarySelectMode ? "opacity-100" : "opacity-40 group-hover:opacity-100"
