@@ -31,6 +31,7 @@ import {
   CrewBiographiesModal,
   CrewDialoguesModal,
 } from './OdysseyStoryModals';
+import { WordPairConnectGame, type PairConnectWord } from './WordPairConnectGame';
 import palEyeImg from '../assets/images/pal_9000_eye_1796501201428.jpg';
 import {
   ODYSSEY_MISSIONS,
@@ -148,6 +149,9 @@ export const SpaceOdysseyGame: React.FC<SpaceOdysseyGameProps> = ({ user }) => {
   const [studyAllWords, setStudyAllWords] = useState<boolean>(false);
   const [showQuestionWords, setShowQuestionWords] = useState<boolean>(true);
   const [sfxMuted, setSfxMutedState] = useState<boolean>(() => getRpgSfxMuted());
+  const [pairConnectScope, setPairConnectScope] = useState<'closed' | 'task' | 'sol'>('closed');
+  const [solPairBatchSeed, setSolPairBatchSeed] = useState<number>(0);
+  const [solPairShowAll, setSolPairShowAll] = useState<boolean>(false);
 
   const [wrongOptionIds, setWrongOptionIds] = useState<string[]>([]);
   const [solvedOptionId, setSolvedOptionId] = useState<string | null>(null);
@@ -324,6 +328,8 @@ export const SpaceOdysseyGame: React.FC<SpaceOdysseyGameProps> = ({ user }) => {
       setActiveLevel(level);
       setStepIndex(0);
       setMissionCleared(false);
+      setPairConnectScope('closed');
+      setSolPairBatchSeed(0);
       resetQuestionUi();
       setFlightMode(level >= 8 ? 'warp' : level === 4 ? 'dock' : 'cruise');
       triggerCockpitFx('boost');
@@ -474,6 +480,7 @@ export const SpaceOdysseyGame: React.FC<SpaceOdysseyGameProps> = ({ user }) => {
 
   const handleNextStep = useCallback(() => {
     if (!solvedOptionId) return;
+    setPairConnectScope('closed');
     const isFinalStep = stepIndex >= currentMission.steps.length - 1;
     if (isFinalStep) {
       setMissionCleared(true);
@@ -492,6 +499,7 @@ export const SpaceOdysseyGame: React.FC<SpaceOdysseyGameProps> = ({ user }) => {
     playRpgSfx('warp');
     setStepIndex(0);
     setMissionCleared(false);
+    setPairConnectScope('closed');
     setFlightMode('cruise');
     resetQuestionUi();
     updateAndPersistProgress((prev) => ({
@@ -510,7 +518,8 @@ export const SpaceOdysseyGame: React.FC<SpaceOdysseyGameProps> = ({ user }) => {
         isHqModalOpen ||
         isIntroModalOpen ||
         isDialogueModalOpen ||
-        isPhotoLightboxOpen
+        isPhotoLightboxOpen ||
+        pairConnectScope !== 'closed'
       ) {
         return;
       }
@@ -549,6 +558,7 @@ export const SpaceOdysseyGame: React.FC<SpaceOdysseyGameProps> = ({ user }) => {
     isIntroModalOpen,
     isDialogueModalOpen,
     isPhotoLightboxOpen,
+    pairConnectScope,
     solvedOptionId,
     missionCleared,
     isShipDisabled,
@@ -565,6 +575,91 @@ export const SpaceOdysseyGame: React.FC<SpaceOdysseyGameProps> = ({ user }) => {
         : extractSituationWords(currentStep.situationZh),
     [currentStep.words, currentStep.situationZh]
   );
+
+  // Build deduplicated Spoji Parove word pools for the active Task AND the entire active Sol
+  const taskPairWords = useMemo<PairConnectWord[]>(() => {
+    const map = new Map<string, PairConnectWord>();
+    const addEntry = (
+      zh: string,
+      pinyin: string,
+      vuk: string,
+      sr: string,
+      en: string,
+      emoji?: string
+    ) => {
+      const cleanZh = (zh || '').trim();
+      if (!cleanZh || map.has(cleanZh)) return;
+      map.set(cleanZh, {
+        id: `odyssey_pair_${cleanZh}`,
+        targetText: cleanZh,
+        phonetic: pinyin,
+        vuk,
+        serbian: sr || en,
+        english: en || sr,
+        emoji,
+      });
+    };
+    situationWords.forEach((w) => addEntry(w.zh, w.pinyin, w.vuk, w.sr, w.en, w.emoji));
+    currentStep.options.forEach((opt) =>
+      addEntry(opt.zh, opt.pinyin, opt.vuk, opt.sr, opt.en, opt.emoji)
+    );
+    return Array.from(map.values());
+  }, [situationWords, currentStep.options]);
+
+  const solAllPairWords = useMemo<PairConnectWord[]>(() => {
+    const map = new Map<string, PairConnectWord>();
+    const addEntry = (
+      zh: string,
+      pinyin: string,
+      vuk: string,
+      sr: string,
+      en: string,
+      emoji?: string
+    ) => {
+      const cleanZh = (zh || '').trim();
+      if (!cleanZh || map.has(cleanZh)) return;
+      map.set(cleanZh, {
+        id: `odyssey_pair_${cleanZh}`,
+        targetText: cleanZh,
+        phonetic: pinyin,
+        vuk,
+        serbian: sr || en,
+        english: en || sr,
+        emoji,
+      });
+    };
+    currentMission.steps.forEach((step) => {
+      const stepWords =
+        step.words && step.words.length > 0
+          ? step.words
+          : extractSituationWords(step.situationZh);
+      stepWords.forEach((w) => addEntry(w.zh, w.pinyin, w.vuk, w.sr, w.en, w.emoji));
+      step.options.forEach((opt) =>
+        addEntry(opt.zh, opt.pinyin, opt.vuk, opt.sr, opt.en, opt.emoji)
+      );
+    });
+    return Array.from(map.values());
+  }, [currentMission.steps]);
+
+  const activeSolPairWords = useMemo<PairConnectWord[]>(() => {
+    if (solPairShowAll || solAllPairWords.length <= 15) {
+      return solAllPairWords;
+    }
+    // Deterministic seeded shuffle per batch so "Nova Serija" gives a fresh 15-word drill from the Sol
+    const copy = [...solAllPairWords];
+    let seed = (activeLevel * 997 + solPairBatchSeed * 7919 + 1337) >>> 0;
+    const nextRand = () => {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      return seed / 0x100000000;
+    };
+    for (let i = copy.length - 1; i > 0; i--) {
+      const j = Math.floor(nextRand() * (i + 1));
+      [copy[i], copy[j]] = [copy[j], copy[i]];
+    }
+    return copy.slice(0, 15);
+  }, [solAllPairWords, solPairShowAll, activeLevel, solPairBatchSeed]);
+
+  const activePairWords = pairConnectScope === 'task' ? taskPairWords : activeSolPairWords;
 
   // Check if an unread/new Crew Dialogue is ready at the player's unlocked level
   const nextReadyDialogue = useMemo(
@@ -889,24 +984,178 @@ export const SpaceOdysseyGame: React.FC<SpaceOdysseyGameProps> = ({ user }) => {
                 <span className={getMetricTone(progress.oxygen)}>O₂ {progress.oxygen}%</span>
               </div>
 
-              {!missionCleared && !isShipDisabled && (
+              <div className="flex items-center gap-2 flex-wrap">
                 <button
                   type="button"
                   onClick={() => {
-                    setStudyAllWords((v) => !v);
                     playRpgSfx('console');
+                    setPairConnectScope((prev) =>
+                      prev === 'closed' ? (missionCleared ? 'sol' : 'task') : 'closed'
+                    );
                   }}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700/80 bg-slate-900/90 hover:bg-slate-800 px-2.5 py-1.5 text-xs font-medium text-cyan-300 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  className={cn(
+                    'inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer',
+                    pairConnectScope !== 'closed'
+                      ? 'border-orange-400 bg-orange-500/20 text-orange-200'
+                      : 'border-orange-500/45 bg-orange-500/10 hover:bg-orange-500/20 text-orange-300'
+                  )}
                 >
-                  {studyAllWords ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
-                  <span>{studyAllWords ? 'Hide Meanings' : '4-Word Meanings'}</span>
+                  <span>🧩</span>
+                  <span>
+                    {pairConnectScope !== 'closed'
+                      ? 'Nazad na Misiju'
+                      : `Spoji Parove (${missionCleared ? solAllPairWords.length : taskPairWords.length})`}
+                  </span>
                 </button>
-              )}
+
+                {!missionCleared && !isShipDisabled && pairConnectScope === 'closed' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setStudyAllWords((v) => !v);
+                      playRpgSfx('console');
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700/80 bg-slate-900/90 hover:bg-slate-800 px-2.5 py-1.5 text-xs font-medium text-cyan-300 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  >
+                    {studyAllWords ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+                    <span>{studyAllWords ? 'Hide Meanings' : '4-Word Meanings'}</span>
+                  </button>
+                )}
+              </div>
             </div>
           </div>
 
-          {/* MAIN INTERACTION AREA: Failure / Mission Complete / Active A–D Quiz */}
-          {isShipDisabled ? (
+          {/* MAIN INTERACTION AREA: Spoji Parove / Failure / Mission Complete / Active A–D Quiz */}
+          {pairConnectScope !== 'closed' ? (
+            <div className="space-y-3">
+              {/* Scope Switcher: Current Task Words vs Entire Sol Words */}
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-orange-500/30 bg-[#0D1320] px-3.5 py-2.5">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playRpgSfx('console');
+                      setPairConnectScope('task');
+                    }}
+                    className={cn(
+                      'px-3 py-1.5 rounded-lg text-xs font-bold border transition-colors cursor-pointer',
+                      pairConnectScope === 'task'
+                        ? 'bg-orange-500 border-orange-300 text-white shadow-sm'
+                        : 'bg-slate-900 border-slate-700 text-slate-300 hover:border-orange-400/60 hover:text-white'
+                    )}
+                  >
+                    Zadatak {stepIndex + 1} ({taskPairWords.length} reči)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playRpgSfx('console');
+                      setPairConnectScope('sol');
+                    }}
+                    className={cn(
+                      'px-3 py-1.5 rounded-lg text-xs font-bold border transition-colors cursor-pointer',
+                      pairConnectScope === 'sol'
+                        ? 'bg-orange-500 border-orange-300 text-white shadow-sm'
+                        : 'bg-slate-900 border-slate-700 text-slate-300 hover:border-orange-400/60 hover:text-white'
+                    )}
+                  >
+                    Ceo Sol {activeLevel} ({solAllPairWords.length} reči)
+                  </button>
+                </div>
+
+                {pairConnectScope === 'sol' && solAllPairWords.length > 15 && (
+                  <div className="flex items-center gap-1.5 text-[11px]">
+                    <button
+                      type="button"
+                      onClick={() => setSolPairShowAll(false)}
+                      className={cn(
+                        'px-2.5 py-1 rounded-lg font-bold border transition-colors cursor-pointer',
+                        !solPairShowAll
+                          ? 'bg-sky-500/20 border-sky-400/60 text-sky-200'
+                          : 'bg-slate-900 border-slate-700 text-slate-400 hover:text-white'
+                      )}
+                    >
+                      Set od 15 Reči
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSolPairShowAll(true)}
+                      className={cn(
+                        'px-2.5 py-1 rounded-lg font-bold border transition-colors cursor-pointer',
+                        solPairShowAll
+                          ? 'bg-sky-500/20 border-sky-400/60 text-sky-200'
+                          : 'bg-slate-900 border-slate-700 text-slate-400 hover:text-white'
+                      )}
+                    >
+                      Svih {solAllPairWords.length} Reči
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              <WordPairConnectGame
+                key={`${pairConnectScope}-${currentMission.id}-${currentStep.id}-${solPairBatchSeed}-${solPairShowAll}`}
+                words={activePairWords}
+                language="chinese"
+                isDarkMode={true}
+                isGirlyMode={false}
+                onSpeak={(text) => speakMandarin(text, sfxMuted)}
+                onBackToQuiz={() => {
+                  playRpgSfx('console');
+                  setPairConnectScope('closed');
+                }}
+                onWordMatched={(wordId) => {
+                  playRpgSfx('pal_chime');
+                  recordMasteredOdysseyTerm(wordId);
+                }}
+                title={
+                  pairConnectScope === 'task'
+                    ? `🧩 Spoji Parove · Sol ${activeLevel} · Zadatak ${stepIndex + 1} (${activePairWords.length} Reči)`
+                    : `🧩 Spoji Parove · Sol ${activeLevel} (${activePairWords.length} Reči)`
+                }
+                subtitle={
+                  pairConnectScope === 'task'
+                    ? 'Vežbaj reči iz ovog zadatka — klikni kinesku reč sa leve, pa njen prevod sa desne strane!'
+                    : `Vežbaj naučene reči iz misije Sol ${activeLevel} (${currentMission.titleZh})!`
+                }
+                backLabel={missionCleared ? `Nazad na Sol ${activeLevel}` : 'Nazad na Zadatak'}
+                onRepeatQuizSameSet={
+                  pairConnectScope === 'task' && solvedOptionId
+                    ? () => handleNextStep()
+                    : pairConnectScope === 'sol' && missionCleared && activeLevel < ODYSSEY_MISSIONS.length
+                      ? () => selectSector(activeLevel + 1)
+                      : () => setPairConnectScope('closed')
+                }
+                repeatQuizLabel={
+                  pairConnectScope === 'task' && solvedOptionId
+                    ? stepIndex >= currentMission.steps.length - 1
+                      ? `Završi Sol ${activeLevel}`
+                      : 'Sledeći Zadatak →'
+                    : pairConnectScope === 'sol' && missionCleared && activeLevel < ODYSSEY_MISSIONS.length
+                      ? `Sledeći Sol (Sol ${activeLevel + 1}) →`
+                      : 'Nastavi Misiju'
+                }
+                onNewBatchQuiz={
+                  pairConnectScope === 'task'
+                    ? () => {
+                        playRpgSfx('console');
+                        setPairConnectScope('sol');
+                      }
+                    : solAllPairWords.length > 15 && !solPairShowAll
+                      ? () => {
+                          playRpgSfx('console');
+                          setSolPairBatchSeed((s) => s + 1);
+                        }
+                      : undefined
+                }
+                newBatchLabel={
+                  pairConnectScope === 'task'
+                    ? `Vežbaj Ceo Sol ${activeLevel} (${solAllPairWords.length} Reči)`
+                    : `Nova Serija (15 Reči iz Sol ${activeLevel})`
+                }
+              />
+            </div>
+          ) : isShipDisabled ? (
             <div className="rounded-xl border border-rose-500/40 bg-[#10090E] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div className="flex items-center gap-3">
                 <AlertTriangle className="h-6 w-6 text-rose-400 shrink-0" />
@@ -936,13 +1185,25 @@ export const SpaceOdysseyGame: React.FC<SpaceOdysseyGameProps> = ({ user }) => {
                   <div className="text-sm sm:text-base font-bold text-white">
                     {currentMission.completionPalZh}
                   </div>
-                  <div className="text-xs text-slate-300 mt-0.5">
-                    {currentMission.completionPalEn} · {currentMission.completionPalSr}
+                  <div className="text-xs mt-0.5 leading-relaxed">
+                    <span className="font-bold text-sky-300">{currentMission.completionPalEn}</span>
+                    <span className="mx-1.5 text-slate-600">·</span>
+                    <span className="font-bold text-emerald-300">{currentMission.completionPalSr}</span>
                   </div>
                 </div>
               </div>
 
               <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => {
+                    playRpgSfx('console');
+                    setPairConnectScope('sol');
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-orange-400/60 bg-orange-500/20 hover:bg-orange-500/30 px-3.5 py-2 text-xs font-bold text-orange-200 transition-colors whitespace-nowrap cursor-pointer"
+                >
+                  <span>🧩 Spoji Parove (Sol {activeLevel})</span>
+                </button>
                 <button
                   type="button"
                   onClick={() => {
@@ -1309,18 +1570,30 @@ export const SpaceOdysseyGame: React.FC<SpaceOdysseyGameProps> = ({ user }) => {
                     </div>
 
                     {solvedOptionId && (
-                      <button
-                        type="button"
-                        onClick={handleNextStep}
-                        className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#F4F5F7] hover:bg-white px-5 py-2 text-xs font-bold text-slate-950 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-                      >
-                        <span>
-                          {stepIndex >= currentMission.steps.length - 1
-                            ? `Finish Sol ${activeLevel}`
-                            : 'Next Task'}
-                        </span>
-                        <ChevronRight className="h-4 w-4" />
-                      </button>
+                      <div className="flex flex-wrap items-center gap-2 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            playRpgSfx('console');
+                            setPairConnectScope('task');
+                          }}
+                          className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-orange-400/60 bg-orange-500/20 hover:bg-orange-500/30 px-3.5 py-2 text-xs font-bold text-orange-200 transition-colors whitespace-nowrap cursor-pointer"
+                        >
+                          <span>🧩 Spoji Parove ({taskPairWords.length})</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={handleNextStep}
+                          className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#F4F5F7] hover:bg-white px-5 py-2 text-xs font-bold text-slate-950 transition-colors whitespace-nowrap cursor-pointer"
+                        >
+                          <span>
+                            {stepIndex >= currentMission.steps.length - 1
+                              ? `Finish Sol ${activeLevel}`
+                              : 'Next Task'}
+                          </span>
+                          <ChevronRight className="h-4 w-4" />
+                        </button>
+                      </div>
                     )}
                   </motion.div>
                 )}
@@ -1413,14 +1686,15 @@ export const SpaceOdysseyGame: React.FC<SpaceOdysseyGameProps> = ({ user }) => {
                         <div className="text-sm sm:text-base font-bold text-white">
                           {currentStep.situationZh}
                         </div>
-                        <div className="font-mono text-xs text-cyan-300">
+                        <div className="font-mono text-xs font-bold text-amber-300">
                           {currentStep.situationPinyin}
                         </div>
-                        <div className="text-xs text-slate-200 pt-0.5">
-                          <span className="font-medium text-white">EN:</span> {currentStep.situationEn}
+                        <div className="text-xs pt-0.5 leading-relaxed">
+                          <span className="font-mono text-[10px] font-bold text-sky-400 mr-1">🇬🇧 EN:</span>
+                          <span className="font-bold text-sky-200">{currentStep.situationEn}</span>
                           <span className="mx-2 text-slate-600">|</span>
-                          <span className="font-medium text-slate-300">SR:</span>{' '}
-                          <span className="text-slate-300">{currentStep.situationSr}</span>
+                          <span className="font-mono text-[10px] font-bold text-emerald-400 mr-1">🇭🇷 HR/SR:</span>
+                          <span className="font-bold text-emerald-200">{currentStep.situationSr}</span>
                         </div>
                       </div>
                       <button
@@ -1458,11 +1732,13 @@ export const SpaceOdysseyGame: React.FC<SpaceOdysseyGameProps> = ({ user }) => {
                                 </div>
                                 <Volume2 className="h-3 w-3 text-slate-500 shrink-0" />
                               </div>
-                              <div className="font-mono text-[11px] text-cyan-300 mt-0.5 truncate">
-                                {w.pinyin} <span className="text-slate-500">({w.vuk})</span>
+                              <div className="font-mono text-[11px] font-bold text-amber-300 mt-0.5 truncate">
+                                {w.pinyin} <span className="text-slate-400 font-normal">({w.vuk})</span>
                               </div>
-                              <div className="text-[11px] text-slate-300 mt-0.5 truncate">
-                                {w.en} · <span className="text-slate-400">{w.sr}</span>
+                              <div className="text-[11px] mt-0.5 leading-snug">
+                                <span className="font-bold text-sky-300">{w.en}</span>
+                                <span className="mx-1 text-slate-600">·</span>
+                                <span className="font-bold text-emerald-300">{w.sr}</span>
                               </div>
                             </button>
                           ))}
@@ -1509,11 +1785,13 @@ export const SpaceOdysseyGame: React.FC<SpaceOdysseyGameProps> = ({ user }) => {
                               </div>
                               <Volume2 className="h-3 w-3 text-slate-500 shrink-0" />
                             </div>
-                            <div className="font-mono text-[11px] text-cyan-300 mt-1 truncate">
-                              {opt.pinyin} <span className="text-slate-500">({opt.vuk})</span>
+                            <div className="font-mono text-[11px] font-bold text-amber-300 mt-1 truncate">
+                              {opt.pinyin} <span className="text-slate-400 font-normal">({opt.vuk})</span>
                             </div>
-                            <div className="text-[11px] text-slate-200 mt-0.5 truncate">
-                              {opt.en} · <span className="text-slate-400">{opt.sr}</span>
+                            <div className="text-[11px] mt-0.5 leading-snug">
+                              <span className="font-bold text-sky-300">{opt.en}</span>
+                              <span className="mx-1 text-slate-600">·</span>
+                              <span className="font-bold text-emerald-300">{opt.sr}</span>
                             </div>
                           </button>
                         ))}

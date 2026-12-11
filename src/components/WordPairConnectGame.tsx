@@ -34,9 +34,15 @@ export interface WordPairConnectGameProps {
   isGirlyMode: boolean;
   onSpeak: (text: string, id?: string) => void;
   onBackToQuiz: () => void;
-  onRepeatQuizSameSet: () => void;
-  onNewBatchQuiz: () => void;
+  onRepeatQuizSameSet?: () => void;
+  onNewBatchQuiz?: () => void;
   onWordMatched?: (wordId: string) => void;
+  title?: string;
+  subtitle?: string;
+  backLabel?: string;
+  repeatQuizLabel?: string;
+  newBatchLabel?: string;
+  defaultShowPhonetic?: boolean;
 }
 
 function fisherYatesShuffle<T>(items: T[]): T[] {
@@ -57,7 +63,13 @@ export const WordPairConnectGame: React.FC<WordPairConnectGameProps> = ({
   onBackToQuiz,
   onRepeatQuizSameSet,
   onNewBatchQuiz,
-  onWordMatched
+  onWordMatched,
+  title,
+  subtitle,
+  backLabel,
+  repeatQuizLabel,
+  newBatchLabel,
+  defaultShowPhonetic = false,
 }) => {
   const [leftItems, setLeftItems] = useState<PairConnectWord[]>([]);
   const [rightItems, setRightItems] = useState<PairConnectWord[]>([]);
@@ -72,7 +84,7 @@ export const WordPairConnectGame: React.FC<WordPairConnectGameProps> = ({
   const [elapsedSec, setElapsedSec] = useState(0);
   const [isCompleted, setIsCompleted] = useState(false);
   const [meaningLang, setMeaningLang] = useState<'sr' | 'en'>('sr');
-  const [showPhonetic, setShowPhonetic] = useState(false);
+  const [showPhonetic, setShowPhonetic] = useState(defaultShowPhonetic);
   const [roundNum, setRoundNum] = useState(1);
 
   const wrongTimerRef = useRef<any>(null);
@@ -260,20 +272,20 @@ export const WordPairConnectGame: React.FC<WordPairConnectGameProps> = ({
               )}
             >
               <ArrowLeft className="w-3.5 h-3.5" />
-              <span>Nazad na Kviz</span>
+              <span>{backLabel || 'Nazad na Kviz'}</span>
             </button>
             <div>
               <h3 className={cn(
-                "text-sm sm:text-base font-black flex items-center gap-1.5",
+                "text-sm sm:text-base font-black flex items-center gap-1.5 flex-wrap",
                 isDarkMode ? "text-white" : "text-zinc-900"
               )}>
-                <span>🧩 Spoji Parove ({totalPairs} Reči)</span>
+                <span>{title || `🧩 Spoji Parove (${totalPairs} Reči)`}</span>
                 <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-orange-500/15 text-orange-400 border border-orange-500/30">
                   Krug #{roundNum}
                 </span>
               </h3>
               <p className="text-[11px] text-zinc-400 italic">
-                Repetitio est mater studiorum — poveži svaku reč sa njenim prevodom!
+                {subtitle || 'Repetitio est mater studiorum — poveži svaku reč sa njenim prevodom!'}
               </p>
             </div>
           </div>
@@ -570,26 +582,30 @@ export const WordPairConnectGame: React.FC<WordPairConnectGameProps> = ({
               <span>Ponovi Spoji Parove (Isti Set)</span>
             </button>
 
-            <button
-              type="button"
-              onClick={onRepeatQuizSameSet}
-              className={cn(
-                "px-5 py-3 rounded-2xl font-black text-xs sm:text-sm text-white shadow-lg transition-all active:scale-95 flex items-center justify-center gap-2 cursor-pointer",
-                isGirlyMode ? "bg-pink-600 hover:bg-pink-500" : "bg-emerald-600 hover:bg-emerald-500"
-              )}
-            >
-              <Zap className="w-4 h-4 shrink-0" />
-              <span>Ponovi Izazov Znanja (Isti Set)</span>
-            </button>
+            {onRepeatQuizSameSet && (
+              <button
+                type="button"
+                onClick={onRepeatQuizSameSet}
+                className={cn(
+                  "px-5 py-3 rounded-2xl font-black text-xs sm:text-sm text-white shadow-lg transition-all active:scale-95 flex items-center justify-center gap-2 cursor-pointer",
+                  isGirlyMode ? "bg-pink-600 hover:bg-pink-500" : "bg-emerald-600 hover:bg-emerald-500"
+                )}
+              >
+                <Zap className="w-4 h-4 shrink-0" />
+                <span>{repeatQuizLabel || 'Ponovi Izazov Znanja (Isti Set)'}</span>
+              </button>
+            )}
 
-            <button
-              type="button"
-              onClick={onNewBatchQuiz}
-              className="px-5 py-3 rounded-2xl font-black text-xs sm:text-sm bg-amber-600 hover:bg-amber-500 text-white shadow-lg transition-all active:scale-95 flex items-center justify-center gap-2 cursor-pointer"
-            >
-              <Shuffle className="w-4 h-4 shrink-0" />
-              <span>Nova Serija Reči</span>
-            </button>
+            {onNewBatchQuiz && (
+              <button
+                type="button"
+                onClick={onNewBatchQuiz}
+                className="px-5 py-3 rounded-2xl font-black text-xs sm:text-sm bg-amber-600 hover:bg-amber-500 text-white shadow-lg transition-all active:scale-95 flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <Shuffle className="w-4 h-4 shrink-0" />
+                <span>{newBatchLabel || 'Nova Serija Reči'}</span>
+              </button>
+            )}
           </div>
         </motion.div>
       )}
